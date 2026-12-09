@@ -25,11 +25,14 @@ describe("dotbreeze CLI scaffold", () => {
     }
   });
 
-  test("prints help on --help and -h", () => {
+  test("prints help on --help and -h with global options", () => {
     for (const flag of ["--help", "-h"]) {
       const res = runCli([flag]);
       expect(res.exitCode).toBe(0);
       expect(res.stdout).toContain("Usage: dotbreeze");
+      expect(res.stdout).toContain("-d, --dotfiles <DOTFILES>");
+      expect(res.stdout).toContain("-c, --config <CONFIG>");
+      expect(res.stdout).toContain("-r, --dry-run");
       expect(res.stdout).toContain("-V, --version");
       expect(res.stdout).toContain("-h, --help");
     }
