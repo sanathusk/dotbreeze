@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "dotbreeze",
+  "project_id": "026576d5-3bb7-4645-bae3-b094d844a007"
+}
