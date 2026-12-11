@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInit } from "../src/commands/init.ts";
-import { dotbreezeConfigSchema } from "../src/config/loader.ts";
+import { DEFAULT_DOT_SCHEMA_URL, dotbreezeConfigSchema } from "../src/config/loader.ts";
 
 const tempDirs: string[] = [];
 
@@ -28,7 +28,6 @@ describe("runInit", () => {
 
     runInit({
       dotfilesDir,
-      configPath,
       dryRun: false,
     });
 
@@ -37,19 +36,22 @@ describe("runInit", () => {
     expect(existsSync(configPath)).toBe(true);
 
     const parsed = dotbreezeConfigSchema.parse(JSON.parse(readFileSync(configPath, "utf8")));
-    expect(parsed).toEqual({ default: { linkType: "symbolic" }, modules: {} });
+    expect(parsed).toEqual({
+      $schema: DEFAULT_DOT_SCHEMA_URL,
+      dotfiles: ".",
+      default: {},
+      modules: {},
+    });
   });
 
   test("adds origin remote when repo is provided", () => {
     const root = makeTempDir();
     const dotfilesDir = join(root, "dotfiles");
-    const configPath = join(dotfilesDir, "dot.json");
     const repoUrl = "https://github.com/example/dotfiles.git";
 
     runInit({
       repo: repoUrl,
       dotfilesDir,
-      configPath,
       dryRun: false,
     });
 
@@ -70,28 +72,11 @@ describe("runInit", () => {
     runInit({
       repo: "https://github.com/example/dotfiles.git",
       dotfilesDir,
-      configPath,
       dryRun: true,
     });
 
     expect(existsSync(dotfilesDir)).toBe(false);
     expect(existsSync(configPath)).toBe(false);
-  });
-
-  test("respects custom configPath outside dotfilesDir", () => {
-    const root = makeTempDir();
-    const dotfilesDir = join(root, "dotfiles");
-    const configPath = join(root, "custom", "my-config.json");
-
-    runInit({
-      dotfilesDir,
-      configPath,
-      dryRun: false,
-    });
-
-    expect(existsSync(join(dotfilesDir, ".git"))).toBe(true);
-    expect(existsSync(configPath)).toBe(true);
-    expect(existsSync(join(dotfilesDir, "dot.json"))).toBe(false);
   });
 });
 
@@ -99,16 +84,13 @@ describe("dotbreeze init CLI", () => {
   test("initializes dotfiles via CLI flags", () => {
     const root = makeTempDir();
     const dotfilesDir = join(root, "dotfiles");
-    const configPath = join(root, "config.json");
+    const configPath = join(dotfilesDir, "dot.json");
 
-    const result = Bun.spawnSync(
-      ["bun", "run", "index.ts", "init", "--dotfiles", dotfilesDir, "--config", configPath],
-      {
-        cwd: process.cwd(),
-        stdout: "pipe",
-        stderr: "pipe",
-      },
-    );
+    const result = Bun.spawnSync(["bun", "run", "index.ts", "init", "--dotfiles", dotfilesDir], {
+      cwd: process.cwd(),
+      stdout: "pipe",
+      stderr: "pipe",
+    });
 
     expect(result.exitCode).toBe(0);
     expect(existsSync(join(dotfilesDir, ".git"))).toBe(true);
