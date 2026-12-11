@@ -40,17 +40,19 @@ describe("loadConfig", () => {
     const loaded = loadConfig({ dotfilesDir: dir });
     expect(loaded.exists).toBe(false);
     expect(loaded.config).toEqual({});
-    expect(loaded.configPath).toBe(join(dir, "config.json"));
+    expect(loaded.configPath).toBe(join(dir, "dot.json"));
   });
 
-  test("loads default <dotfiles>/config.json when present", () => {
+  test("loads default <dotfiles>/dot.json when present", () => {
     const dir = makeTempDir();
-    const configPath = join(dir, "config.json");
+    const configPath = join(dir, "dot.json");
     writeFileSync(
       configPath,
       JSON.stringify({
-        linkType: "symbolic",
-        dots: {
+        default: {
+          linkType: "symbolic",
+        },
+        modules: {
           zsh: {
             links: { ".zshrc": "~/.zshrc" },
           },
@@ -61,8 +63,8 @@ describe("loadConfig", () => {
     const loaded = loadConfig({ dotfilesDir: dir });
     expect(loaded.exists).toBe(true);
     expect(loaded.configPath).toBe(configPath);
-    expect(loaded.config.linkType).toBe("symbolic");
-    expect(loaded.config.dots?.zsh?.links).toEqual({ ".zshrc": "~/.zshrc" });
+    expect(loaded.config.default?.linkType).toBe("symbolic");
+    expect(loaded.config.modules?.zsh?.links).toEqual({ ".zshrc": "~/.zshrc" });
   });
 
   test("throws when explicit configPath does not exist", () => {
@@ -101,26 +103,26 @@ describe("loadConfig", () => {
     ).toThrow("Invalid config in");
   });
 
-  test("throws on invalid linkType", () => {
+  test("throws on invalid default.linkType", () => {
     const dir = makeTempDir();
     const configPath = join(dir, "invalid-link-type.json");
-    writeFileSync(configPath, JSON.stringify({ linkType: "copy" }));
+    writeFileSync(configPath, JSON.stringify({ default: { linkType: "copy" } }));
 
     expect(() =>
       loadConfig({
         dotfilesDir: dir,
         configPath,
       }),
-    ).toThrow("linkType");
+    ).toThrow("default.linkType");
   });
 
-  test("throws when dots entry has invalid links or depends", () => {
+  test("throws when modules entry has invalid links or depends", () => {
     const dir = makeTempDir();
-    const configPath = join(dir, "invalid-dots.json");
+    const configPath = join(dir, "invalid-modules.json");
     writeFileSync(
       configPath,
       JSON.stringify({
-        dots: {
+        modules: {
           zsh: {
             links: { ".zshrc": 123 },
           },
@@ -133,7 +135,7 @@ describe("loadConfig", () => {
         dotfilesDir: dir,
         configPath,
       }),
-    ).toThrow("dots.zsh.links");
+    ).toThrow("modules.zsh.links");
   });
 });
 
@@ -146,7 +148,7 @@ describe("resolveRuntimeContext", () => {
 
     const program = createProgram();
     program.exitOverride();
-    program.parse(["node", "dotbreeze", "--config", configPath, "--dry-run"]);
+    program.parseOptions(["node", "dotbreeze", "--config", configPath, "--dry-run"]);
 
     const ctx = resolveRuntimeContext(program);
     expect(ctx.dotfilesDir).toBe(resolve(configuredDots));
@@ -164,7 +166,7 @@ describe("resolveRuntimeContext", () => {
 
     const program = createProgram();
     program.exitOverride();
-    program.parse(["node", "dotbreeze", "-d", cliDots, "-c", configPath]);
+    program.parseOptions(["node", "dotbreeze", "-d", cliDots, "-c", configPath]);
 
     const ctx = resolveRuntimeContext(program);
     expect(ctx.dotfilesDir).toBe(resolve(cliDots));

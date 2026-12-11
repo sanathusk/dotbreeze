@@ -10,7 +10,9 @@ const packageJsonSchema = z.object({
 /**
  * Reads and validates the package version from package.json without hardcoding it.
  */
-export function getPackageVersion(packageJsonPath: string | URL = DEFAULT_PACKAGE_JSON_URL): string {
+export function getPackageVersion(
+  packageJsonPath: string | URL = DEFAULT_PACKAGE_JSON_URL,
+): string {
   const raw = readFileSync(packageJsonPath, "utf8");
   const parsed: unknown = JSON.parse(raw);
 

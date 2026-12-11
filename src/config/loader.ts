@@ -1,33 +1,26 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Command } from "commander";
-import { z } from "zod";
+import type { z } from "zod";
 import { expandHome } from "../utils/path.ts";
+import { DEFAULT_DOT_SCHEMA_URL, type DotbreezeConfig, dotbreezeConfigSchema } from "./schema.ts";
+
+export {
+  DEFAULT_DOT_SCHEMA_URL,
+  type DefaultConfig,
+  type DotbreezeConfig,
+  type DotfileEntryConfig,
+  defaultConfigSchema,
+  dotbreezeConfigSchema,
+  dotfileEntryConfigSchema,
+  generateDotJsonSchema,
+} from "./schema.ts";
 
 export const DEFAULT_DOTFILES_DIR = "~/.dotfiles";
-export const DEFAULT_CONFIG_FILENAME = "config.json";
-
-export const linkTypeSchema = z.enum(["symbolic", "hard"]);
-
-export const dotfileEntryConfigSchema = z.object({
-  links: z.record(z.string(), z.string()).optional(),
-  linkType: linkTypeSchema.optional(),
-  depends: z.array(z.string()).optional(),
-});
-
-export const dotbreezeConfigSchema = z.object({
-  dotfiles: z.string().optional(),
-  linkType: linkTypeSchema.optional(),
-  dots: z.record(z.string(), dotfileEntryConfigSchema).optional(),
-});
-
-export type LinkType = z.infer<typeof linkTypeSchema>;
-export type DotfileEntryConfig = z.infer<typeof dotfileEntryConfigSchema>;
-export type DotbreezeConfig = z.infer<typeof dotbreezeConfigSchema>;
+export const DEFAULT_CONFIG_FILENAME = "dot.json";
 
 export interface GlobalOptions {
   dotfiles: string;
-  config?: string;
   dryRun: boolean;
 }
 
@@ -66,27 +59,17 @@ export function parseDotbreezeConfig(raw: unknown, configPath: string): Dotbreez
 }
 
 /**
- * Loads and validates a dotbreeze JSON configuration file.
+ * Loads and validates `<dotfilesDir>/dot.json`.
  *
- * When `configPath` is explicitly provided, a missing file throws an error.
- * Otherwise, `<dotfilesDir>/config.json` is checked and an empty config is returned if absent.
+ * Returns a default config if `dot.json` does not exist.
  */
-export function loadConfig(options: {
-  configPath?: string;
-  dotfilesDir: string;
-}): LoadedConfig {
+export function loadConfig(options: { dotfilesDir: string }): LoadedConfig {
   const expandedDotfiles = expandHome(options.dotfilesDir);
-  const explicit = options.configPath !== undefined;
-  const resolvedPath = explicit
-    ? expandHome(options.configPath!)
-    : join(expandedDotfiles, DEFAULT_CONFIG_FILENAME);
+  const resolvedPath = join(expandedDotfiles, DEFAULT_CONFIG_FILENAME);
 
   if (!existsSync(resolvedPath)) {
-    if (explicit) {
-      throw new Error(`Config file not found: ${resolvedPath}`);
-    }
     return {
-      config: {},
+      config: { $schema: DEFAULT_DOT_SCHEMA_URL, dotfiles: "." },
       configPath: resolvedPath,
       exists: false,
     };
@@ -124,7 +107,6 @@ export function resolveRuntimeContext(program: Command): RuntimeContext {
   const initialDotfilesDir = expandHome(opts.dotfiles ?? DEFAULT_DOTFILES_DIR);
 
   const loaded = loadConfig({
-    configPath: opts.config,
     dotfilesDir: initialDotfilesDir,
   });
 
