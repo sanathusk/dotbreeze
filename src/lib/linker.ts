@@ -1,4 +1,3 @@
-import { CliError } from "../utils/errors.ts";
 import {
   cpSync,
   existsSync,
@@ -9,12 +8,10 @@ import {
   rmSync,
   symlinkSync,
 } from "node:fs";
-import { CliError } from "../utils/errors.ts";
 import { dirname, relative, resolve } from "node:path";
 import type { DotbreezeConfig } from "../config/loader.ts";
 import { CliError } from "../utils/errors.ts";
 import { expandHome } from "../utils/path.ts";
-import { CliError } from "../utils/errors.ts";
 import { resolveModulePlatformConfig } from "./modules.ts";
 
 export interface LinkModuleOptions {

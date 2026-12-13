@@ -26,7 +26,9 @@ export async function runLink(
   const loaded = loadConfig({ dotfilesDir });
 
   if (!loaded.exists) {
-    throw new CliError(`Config file not found at ${loaded.configPath}. Run "dotbreeze init" first.`);
+    throw new CliError(
+      `Config file not found at ${loaded.configPath}. Run "dotbreeze init" first.`,
+    );
   }
 
   const selected = await resolveTargetModules(loaded.config, dotsArgs, {

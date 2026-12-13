@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
-import { DEFAULT_CONFIG_FILENAME, DEFAULT_DOTFILES_DIR } from "../constants.ts";
 import { join } from "node:path";
 import type { Command } from "commander";
 import type { z } from "zod";
+import { DEFAULT_CONFIG_FILENAME, DEFAULT_DOTFILES_DIR } from "../constants.ts";
 import { expandHome } from "../utils/path.ts";
 import { DEFAULT_DOT_SCHEMA_URL, type DotbreezeConfig, dotbreezeConfigSchema } from "./schema.ts";
 
@@ -16,7 +16,6 @@ export {
   dotfileEntryConfigSchema,
   generateDotJsonSchema,
 } from "./schema.ts";
-
 
 export function getDefaultDotfilesDir(): string {
   return DEFAULT_DOTFILES_DIR;
