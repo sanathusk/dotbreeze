@@ -40,7 +40,7 @@ describe("expandHome", () => {
 });
 
 describe("loadConfig", () => {
-  test("returns empty config when default config.json does not exist", () => {
+  test("returns empty config when default dot.json does not exist", () => {
     const dir = makeTempDir();
     const loaded = loadConfig({ dotfilesDir: dir });
     expect(loaded.exists).toBe(false);

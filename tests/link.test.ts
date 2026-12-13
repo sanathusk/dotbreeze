@@ -171,7 +171,7 @@ describe("linkModule & runLink", () => {
     expect(second).toEqual({ linked: 0, skipped: 1, backedUp: 0 });
   });
 
-  test("fails on conflict without --force, backs up actual file with --force --backup", () => {
+  test("fails on conflict without --force or --backup, backs up actual file with --backup", () => {
     const dir = makeTempDir();
     const dotfilesDir = join(dir, "dotfiles");
     mkdirSync(join(dotfilesDir, "zsh"), { recursive: true });
@@ -189,13 +189,13 @@ describe("linkModule & runLink", () => {
     };
 
     expect(() =>
-      linkModule("zsh", config, dotfilesDir, { force: false, backup: true, dryRun: false }),
+      linkModule("zsh", config, dotfilesDir, { force: false, backup: false, dryRun: false }),
     ).toThrow("Pass --force to overwrite");
 
     const now = new Date(2026, 11, 12, 0, 15, 30);
     const ts = formatBackupTimestamp(now);
     const res = linkModule("zsh", config, dotfilesDir, {
-      force: true,
+      force: false,
       backup: true,
       dryRun: false,
       now,

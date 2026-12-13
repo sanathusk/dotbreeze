@@ -52,7 +52,7 @@ function getUniqueBackupPath(destPath: string, timestamp: string): string {
   return `${base}.${counter}`;
 }
 
-function createBackup(destPath: string, timestamp: string): string {
+export function createBackup(destPath: string, timestamp: string): string {
   const backupPath = getUniqueBackupPath(destPath, timestamp);
   const stat = lstatSync(destPath);
 
@@ -127,9 +127,9 @@ export function linkModule(
       }
 
       // 2. Conflict check
-      if (destExists && !options.force) {
+      if (destExists && !options.force && !options.backup) {
         throw new Error(
-          `Target already exists at ${destPath}. Pass --force to overwrite (or --force --backup to back up first).`,
+          `Target already exists at ${destPath}. Pass --force to overwrite (or --backup to back up first).`,
         );
       }
 
@@ -137,10 +137,10 @@ export function linkModule(
         if (!existsSync(parentDir)) {
           console.log(`[dry-run] CREATE_DIR: ${parentDir}`);
         }
-        if (destExists && options.force && options.backup) {
+        if (destExists && options.backup) {
           console.log(`[dry-run] BACKUP: ${destPath} -> ${destPath}.${timestamp}.backup`);
         }
-        if (destExists && options.force) {
+        if (destExists && (options.force || options.backup)) {
           console.log(`[dry-run] OVERWRITE: ${destPath}`);
         }
         console.log(`[dry-run] LINK: ${destPath} -> ${srcPath}`);
@@ -155,7 +155,7 @@ export function linkModule(
 
       // 4. Backup & remove if needed, then symlink with rollback
       let backupPath: string | undefined;
-      if (destExists && options.force) {
+      if (destExists && (options.force || options.backup)) {
         if (options.backup) {
           backupPath = createBackup(destPath, timestamp);
           summary.backedUp += 1;

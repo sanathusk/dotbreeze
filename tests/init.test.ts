@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 describe("runInit", () => {
-  test("creates dotfiles directory, initializes git repo, and writes starter config.json", () => {
+  test("creates dotfiles directory, initializes git repo, and writes starter dot.json", () => {
     const root = makeTempDir();
     const dotfilesDir = join(root, "dotfiles");
     const configPath = join(dotfilesDir, "dot.json");

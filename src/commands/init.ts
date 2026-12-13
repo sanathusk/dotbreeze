@@ -7,12 +7,16 @@ import {
   type DotbreezeConfig,
   type GlobalOptions,
 } from "../config/loader.ts";
+import { createBackup, formatBackupTimestamp } from "../lib/linker.ts";
 import { expandHome } from "../utils/path.ts";
 
 export interface InitOptions {
   repo?: string;
   dotfilesDir: string;
   dryRun: boolean;
+  force?: boolean;
+  backup?: boolean;
+  now?: Date;
 }
 
 const STARTER_CONFIG: DotbreezeConfig = {
@@ -24,11 +28,12 @@ const STARTER_CONFIG: DotbreezeConfig = {
 
 /**
  * Executes `dotbreeze init [REPO]` to initialize the dotfiles directory,
- * git repository, and starter `config.json`.
+ * git repository, and starter `dot.json`.
  */
 export function runInit(options: InitOptions): void {
-  const { repo, dotfilesDir, dryRun } = options;
+  const { repo, dotfilesDir, dryRun, force = false, backup = false, now } = options;
   const configPath = join(dotfilesDir, DEFAULT_CONFIG_FILENAME);
+  const timestamp = formatBackupTimestamp(now);
 
   if (dryRun) {
     if (!existsSync(dotfilesDir)) {
@@ -40,6 +45,11 @@ export function runInit(options: InitOptions): void {
     }
     if (!existsSync(configPath)) {
       console.log(`[dry-run] Would create starter config: ${configPath}`);
+    } else if (force || backup) {
+      if (backup) {
+        console.log(`[dry-run] BACKUP: ${configPath} -> ${configPath}.${timestamp}.backup`);
+      }
+      console.log(`[dry-run] Would overwrite starter config: ${configPath}`);
     } else {
       console.log(`[dry-run] Config already exists, skipping: ${configPath}`);
     }
@@ -88,6 +98,13 @@ export function runInit(options: InitOptions): void {
     mkdirSync(dirname(configPath), { recursive: true });
     writeFileSync(configPath, `${JSON.stringify(STARTER_CONFIG, null, 2)}\n`, "utf8");
     console.log(`Created starter config: ${configPath}`);
+  } else if (force || backup) {
+    if (backup) {
+      const backupPath = createBackup(configPath, timestamp);
+      console.log(`Backed up existing config to: ${backupPath}`);
+    }
+    writeFileSync(configPath, `${JSON.stringify(STARTER_CONFIG, null, 2)}\n`, "utf8");
+    console.log(`Overwrote starter config: ${configPath}`);
   } else {
     console.log(`Config already exists: ${configPath}`);
   }
@@ -100,14 +117,28 @@ export function registerInitCommand(program: Command): void {
   program
     .command("init [REPO]")
     .description("Initialize a dotfiles repository and starter dot.json")
-    .action((repo: string | undefined, _cmdOpts: unknown, command: Command) => {
-      const opts = command.optsWithGlobals<GlobalOptions>();
-      const dotfilesDir = expandHome(opts.dotfiles);
+    .option("-f, --force", "Overwrite existing dot.json if present", false)
+    .option(
+      "--backup",
+      "Back up existing dot.json to <name>.<timestamp>.backup before overwriting",
+      false,
+    )
+    .action(
+      (
+        repo: string | undefined,
+        cmdOpts: { force: boolean; backup: boolean },
+        command: Command,
+      ) => {
+        const opts = command.optsWithGlobals<GlobalOptions>();
+        const dotfilesDir = expandHome(opts.dotfiles);
 
-      runInit({
-        repo,
-        dotfilesDir,
-        dryRun: opts.dryRun,
-      });
-    });
+        runInit({
+          repo,
+          dotfilesDir,
+          dryRun: opts.dryRun,
+          force: cmdOpts.force,
+          backup: cmdOpts.backup,
+        });
+      },
+    );
 }
