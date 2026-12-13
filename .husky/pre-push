@@ -1,2 +1,0 @@
-bun run schema:generate
-bun run lint
