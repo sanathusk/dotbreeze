@@ -150,7 +150,7 @@ describe("linkModule & runLink", () => {
       dotfiles: ".",
       default: {},
       modules: {
-        zsh: { links: { ".zshrc": dest } },
+        zsh: { links: { "zsh/.zshrc": dest } },
       },
     };
 
@@ -171,6 +171,53 @@ describe("linkModule & runLink", () => {
     expect(second).toEqual({ linked: 0, skipped: 1, backedUp: 0 });
   });
 
+  test("allows different modules to link the same source file relative to dotfilesDir", () => {
+    const dir = makeTempDir();
+    const dotfilesDir = join(dir, "dotfiles");
+    mkdirSync(join(dotfilesDir, "shared"), { recursive: true });
+    writeFileSync(join(dotfilesDir, "shared", "hello.txt"), "hello\n");
+
+    const destA = join(dir, "home", "a.txt");
+    const destB = join(dir, "home", "b.txt");
+    const config: DotbreezeConfig = {
+      dotfiles: ".",
+      default: {},
+      modules: {
+        modA: { links: { "shared/hello.txt": destA } },
+        modB: { links: { "shared/hello.txt": destB } },
+      },
+    };
+
+    expect(
+      linkModule("modA", config, dotfilesDir, { force: false, backup: false, dryRun: false }),
+    ).toEqual({ linked: 1, skipped: 0, backedUp: 0 });
+    expect(
+      linkModule("modB", config, dotfilesDir, { force: false, backup: false, dryRun: false }),
+    ).toEqual({ linked: 1, skipped: 0, backedUp: 0 });
+
+    expect(readlinkSync(destA)).toBe(join(dotfilesDir, "shared", "hello.txt"));
+    expect(readlinkSync(destB)).toBe(join(dotfilesDir, "shared", "hello.txt"));
+  });
+
+  test("fails fast when source file does not exist", () => {
+    const dir = makeTempDir();
+    const dotfilesDir = join(dir, "dotfiles");
+    mkdirSync(dotfilesDir, { recursive: true });
+
+    const dest = join(dir, "home", "missing.txt");
+    const config: DotbreezeConfig = {
+      dotfiles: ".",
+      default: {},
+      modules: {
+        test: { links: { "missing.txt": dest } },
+      },
+    };
+
+    expect(() =>
+      linkModule("test", config, dotfilesDir, { force: false, backup: false, dryRun: false }),
+    ).toThrow(/Source file not found for module "test"/);
+  });
+
   test("fails on conflict without --force or --backup, backs up actual file with --backup", () => {
     const dir = makeTempDir();
     const dotfilesDir = join(dir, "dotfiles");
@@ -184,7 +231,7 @@ describe("linkModule & runLink", () => {
       dotfiles: ".",
       default: {},
       modules: {
-        zsh: { links: { ".zshrc": dest } },
+        zsh: { links: { "zsh/.zshrc": dest } },
       },
     };
 
@@ -218,7 +265,7 @@ describe("linkModule & runLink", () => {
       dotfiles: ".",
       default: {},
       modules: {
-        zsh: { links: { ".zshrc": dest } },
+        zsh: { links: { "zsh/.zshrc": dest } },
       },
     };
 
@@ -245,7 +292,7 @@ describe("linkModule & runLink", () => {
       dotfiles: ".",
       default: {},
       modules: {
-        zsh: { links: { ".zshrc": dest } },
+        zsh: { links: { "zsh/.zshrc": dest } },
       },
     });
 
