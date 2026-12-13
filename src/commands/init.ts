@@ -45,13 +45,17 @@ export function runInit(options: InitOptions): void {
     }
     if (!existsSync(configPath)) {
       console.log(`[dry-run] Would create starter config: ${configPath}`);
-    } else if (force || backup) {
+    } else {
       if (backup) {
         console.log(`[dry-run] BACKUP: ${configPath} -> ${configPath}.${timestamp}.backup`);
       }
-      console.log(`[dry-run] Would overwrite starter config: ${configPath}`);
-    } else {
-      console.log(`[dry-run] Config already exists, skipping: ${configPath}`);
+      if (force) {
+        console.log(`[dry-run] Would overwrite starter config: ${configPath}`);
+      } else {
+        console.log(
+          `[dry-run] Config already exists, skipping: ${configPath} (pass --force to overwrite)`,
+        );
+      }
     }
     return;
   }
@@ -98,15 +102,17 @@ export function runInit(options: InitOptions): void {
     mkdirSync(dirname(configPath), { recursive: true });
     writeFileSync(configPath, `${JSON.stringify(STARTER_CONFIG, null, 2)}\n`, "utf8");
     console.log(`Created starter config: ${configPath}`);
-  } else if (force || backup) {
+  } else {
     if (backup) {
       const backupPath = createBackup(configPath, timestamp);
       console.log(`Backed up existing config to: ${backupPath}`);
     }
-    writeFileSync(configPath, `${JSON.stringify(STARTER_CONFIG, null, 2)}\n`, "utf8");
-    console.log(`Overwrote starter config: ${configPath}`);
-  } else {
-    console.log(`Config already exists: ${configPath}`);
+    if (force) {
+      writeFileSync(configPath, `${JSON.stringify(STARTER_CONFIG, null, 2)}\n`, "utf8");
+      console.log(`Overwrote starter config: ${configPath}`);
+    } else {
+      console.log(`Config already exists: ${configPath} (pass --force to overwrite)`);
+    }
   }
 }
 
@@ -119,7 +125,7 @@ export function registerInitCommand(program: Command): void {
     .description("Initialize a dotfiles repository and starter dot.json")
     .option("-f, --force", "Overwrite existing dot.json if present", false)
     .option(
-      "--backup",
+      "-b, --backup",
       "Back up existing dot.json to <name>.<timestamp>.backup before overwriting",
       false,
     )

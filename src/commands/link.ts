@@ -3,6 +3,7 @@ import { loadConfig } from "../config/loader.ts";
 import { topologicalSortModules, validateDependencies } from "../lib/depends.ts";
 import { type LinkSummary, linkModule } from "../lib/linker.ts";
 import { resolveTargetModules } from "../lib/modules.ts";
+import { CliError } from "../utils/errors.ts";
 import { expandHome } from "../utils/path.ts";
 
 export interface LinkCommandOptions {
@@ -25,7 +26,7 @@ export async function runLink(
   const loaded = loadConfig({ dotfilesDir });
 
   if (!loaded.exists) {
-    throw new Error(`Config file not found at ${loaded.configPath}. Run "dotbreeze init" first.`);
+    throw new CliError(`Config file not found at ${loaded.configPath}. Run "dotbreeze init" first.`);
   }
 
   const selected = await resolveTargetModules(loaded.config, dotsArgs, {
@@ -71,7 +72,7 @@ export function registerLinkCommand(program: Command): void {
     .option("--all", "Link all modules in dot.json without prompting", false)
     .option("-f, --force", "Replace existing files, symlinks, or directories", false)
     .option(
-      "--backup",
+      "-b, --backup",
       "Back up existing targets to <name>.<timestamp>.backup before overwriting",
       false,
     )

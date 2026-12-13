@@ -1,3 +1,4 @@
+import { CliError } from "../utils/errors.ts";
 import {
   cpSync,
   existsSync,
@@ -8,9 +9,12 @@ import {
   rmSync,
   symlinkSync,
 } from "node:fs";
+import { CliError } from "../utils/errors.ts";
 import { dirname, relative, resolve } from "node:path";
 import type { DotbreezeConfig } from "../config/loader.ts";
+import { CliError } from "../utils/errors.ts";
 import { expandHome } from "../utils/path.ts";
+import { CliError } from "../utils/errors.ts";
 import { resolveModulePlatformConfig } from "./modules.ts";
 
 export interface LinkModuleOptions {
@@ -90,16 +94,21 @@ export function linkModule(
   }
 
   const { links } = resolveModulePlatformConfig(entry, options.platform);
-  const moduleRoot = resolve(dotfilesDir, moduleName);
+  const rootDir = resolve(dotfilesDir);
   const summary: LinkSummary = { linked: 0, skipped: 0, backedUp: 0 };
   const timestamp = formatBackupTimestamp(options.now);
 
   for (const [srcRel, destinations] of Object.entries(links)) {
-    const srcPath = resolve(moduleRoot, srcRel);
-    const relFromRoot = relative(moduleRoot, srcPath);
+    const srcPath = resolve(rootDir, srcRel);
+    const relFromRoot = relative(rootDir, srcPath);
     if (relFromRoot.startsWith("..") || relFromRoot === "") {
       throw new Error(
         `Invalid link source "${srcRel}" in module "${moduleName}": escapes module root.`,
+      );
+    }
+    if (!existsSync(srcPath)) {
+      throw new CliError(
+        `Source file not found for module "${moduleName}": ${srcPath} (from "${srcRel}").`,
       );
     }
 
@@ -128,8 +137,8 @@ export function linkModule(
 
       // 2. Conflict check
       if (destExists && !options.force && !options.backup) {
-        throw new Error(
-          `Target already exists at ${destPath}. Pass --force to overwrite (or --backup to back up first).`,
+        throw new CliError(
+          `Target already exists at ${destPath}. Pass --force to overwrite (--backup to back up first).`,
         );
       }
 

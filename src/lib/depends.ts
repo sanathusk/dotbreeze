@@ -83,9 +83,9 @@ export function isModuleLinked(
   const entries = Object.entries(links);
   if (entries.length === 0) return true;
 
-  const moduleRoot = resolve(dotfilesDir, moduleName);
+  const rootDir = resolve(dotfilesDir);
   for (const [srcRel, destinations] of entries) {
-    const expectedSrc = resolve(moduleRoot, srcRel);
+    const expectedSrc = resolve(rootDir, srcRel);
     for (const destRaw of destinations) {
       const dest = resolve(expandHome(destRaw));
       try {
