@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { DEFAULT_CONFIG_FILENAME, DEFAULT_DOTFILES_DIR } from "../constants.ts";
 import { join } from "node:path";
 import type { Command } from "commander";
 import type { z } from "zod";
@@ -16,8 +17,14 @@ export {
   generateDotJsonSchema,
 } from "./schema.ts";
 
-export const DEFAULT_DOTFILES_DIR = "~/.dotfiles";
-export const DEFAULT_CONFIG_FILENAME = "dot.json";
+
+export function getDefaultDotfilesDir(): string {
+  return DEFAULT_DOTFILES_DIR;
+}
+
+export function getDefaultConfigFilename(): string {
+  return DEFAULT_CONFIG_FILENAME;
+}
 
 export interface GlobalOptions {
   dotfiles: string;

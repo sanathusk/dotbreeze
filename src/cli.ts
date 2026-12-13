@@ -1,7 +1,7 @@
 import { Command } from "commander";
 import { registerInitCommand } from "./commands/init.ts";
 import { registerLinkCommand } from "./commands/link.ts";
-import { DEFAULT_DOTFILES_DIR } from "./config/loader.ts";
+import { getDefaultDotfilesDir } from "./config/loader.ts";
 import { getPackageVersion } from "./utils/version.ts";
 
 /**
@@ -14,7 +14,7 @@ export function createProgram(): Command {
     .name("dotbreeze")
     .description("A dotfiles manager CLI that makes dotfile management a breeze")
     .version(getPackageVersion(), "-V, --version", "Print version")
-    .option("-d, --dotfiles <DOTFILES>", "Path to dotfiles directory", DEFAULT_DOTFILES_DIR)
+    .option("-d, --dotfiles <DOTFILES>", "Path to dotfiles directory", getDefaultDotfilesDir())
     .option("-r, --dry-run", "Preview changes without modifying filesystem", false);
 
   registerInitCommand(program);

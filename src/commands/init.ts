@@ -2,10 +2,10 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Command } from "commander";
 import {
-  DEFAULT_CONFIG_FILENAME,
   DEFAULT_DOT_SCHEMA_URL,
   type DotbreezeConfig,
   type GlobalOptions,
+  getDefaultConfigFilename,
 } from "../config/loader.ts";
 import { createBackup, formatBackupTimestamp } from "../lib/linker.ts";
 import { expandHome } from "../utils/path.ts";
@@ -32,7 +32,7 @@ const STARTER_CONFIG: DotbreezeConfig = {
  */
 export function runInit(options: InitOptions): void {
   const { repo, dotfilesDir, dryRun, force = false, backup = false, now } = options;
-  const configPath = join(dotfilesDir, DEFAULT_CONFIG_FILENAME);
+  const configPath = join(dotfilesDir, getDefaultConfigFilename());
   const timestamp = formatBackupTimestamp(now);
 
   if (dryRun) {
