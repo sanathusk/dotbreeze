@@ -305,3 +305,135 @@ export function inspectModuleStatus(
 
   return report;
 }
+
+export type UnlinkPromptReason = "hardlink" | "dangling" | "conflict";
+
+export type UnlinkConfirmFn = (
+  destPath: string,
+  srcPath: string,
+  reason: UnlinkPromptReason,
+) => Promise<boolean> | boolean;
+
+export interface UnlinkModuleOptions {
+  replaceWithCopy: boolean;
+  dryRun: boolean;
+  platform?: NodeJS.Platform;
+  confirm?: UnlinkConfirmFn;
+}
+
+export interface UnlinkSummary {
+  unlinked: number;
+  copied: number;
+  skipped: number;
+}
+
+/**
+ * Unlinks all configured `links` for a single module.
+ */
+export async function unlinkModule(
+  moduleName: string,
+  config: DotbreezeConfig,
+  dotfilesDir: string,
+  options: UnlinkModuleOptions,
+): Promise<UnlinkSummary> {
+  const entry = config.modules[moduleName];
+  if (!entry) {
+    throw new Error(`Unknown module: ${moduleName}`);
+  }
+
+  const { links } = resolveModulePlatformConfig(entry, options.platform);
+  const rootDir = resolve(dotfilesDir);
+  const summary: UnlinkSummary = { unlinked: 0, copied: 0, skipped: 0 };
+
+  for (const [srcRel, destinations] of Object.entries(links)) {
+    const srcPath = resolve(rootDir, srcRel);
+    const relFromRoot = relative(rootDir, srcPath);
+    if (relFromRoot.startsWith("..") || relFromRoot === "") {
+      throw new Error(
+        `Invalid link source "${srcRel}" in module "${moduleName}": escapes module root.`,
+      );
+    }
+
+    const srcExists = existsSync(srcPath);
+
+    for (const destRaw of destinations) {
+      const destPath = resolve(expandHome(destRaw));
+
+      let stat: ReturnType<typeof lstatSync>;
+      try {
+        stat = lstatSync(destPath);
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+          summary.skipped += 1;
+          continue;
+        }
+        throw err;
+      }
+
+      let isOwnedSymlink = false;
+      let reason: UnlinkPromptReason | null = null;
+
+      if (stat.isSymbolicLink()) {
+        const actualTarget = resolve(dirname(destPath), readlinkSync(destPath));
+        if (!existsSync(destPath) || !srcExists) {
+          reason = "dangling";
+        } else if (actualTarget === srcPath || isSameCanonicalPath(destPath, srcPath)) {
+          isOwnedSymlink = true;
+        } else {
+          reason = "conflict";
+        }
+      } else if (srcExists) {
+        const srcStat = lstatSync(srcPath);
+        if (!srcStat.isDirectory() && stat.dev === srcStat.dev && stat.ino === srcStat.ino) {
+          reason = "hardlink";
+        } else {
+          reason = "conflict";
+        }
+      } else {
+        reason = "conflict";
+      }
+
+      if (!isOwnedSymlink && reason !== null) {
+        if (options.dryRun) {
+          console.log(`[dry-run] Would prompt to remove ${reason}: ${destPath}`);
+          summary.skipped += 1;
+          continue;
+        }
+        const confirmed = options.confirm
+          ? await options.confirm(destPath, srcPath, reason)
+          : false;
+        if (!confirmed) {
+          summary.skipped += 1;
+          continue;
+        }
+      }
+
+      if (options.replaceWithCopy) {
+        if (!srcExists) {
+          console.warn(
+            `Warning: Source missing (${srcPath}); skipping --replace-with-copy for ${destPath}.`,
+          );
+          summary.skipped += 1;
+          continue;
+        }
+        if (options.dryRun) {
+          console.log(`[dry-run] Would replace with copy: ${destPath} <- ${srcPath}`);
+        } else {
+          rmSync(destPath, { recursive: true, force: true });
+          cpSync(srcPath, destPath, { recursive: true, dereference: true });
+        }
+        summary.unlinked += 1;
+        summary.copied += 1;
+      } else {
+        if (options.dryRun) {
+          console.log(`[dry-run] Would remove: ${destPath}`);
+        } else {
+          rmSync(destPath, { recursive: true, force: true });
+        }
+        summary.unlinked += 1;
+      }
+    }
+  }
+
+  return summary;
+}
