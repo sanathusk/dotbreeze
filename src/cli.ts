@@ -1,4 +1,5 @@
 import { Command } from "commander";
+import { registerDoctorCommand } from "./commands/doctor.ts";
 import { registerInitCommand } from "./commands/init.ts";
 import { registerLinkCommand } from "./commands/link.ts";
 import { registerStatusCommand } from "./commands/status.ts";
@@ -19,6 +20,7 @@ export function createProgram(): Command {
     .option("-d, --dotfiles <DOTFILES>", "Path to dotfiles directory", getDefaultDotfilesDir())
     .option("-r, --dry-run", "Preview changes without modifying filesystem", false);
 
+  registerDoctorCommand(program);
   registerInitCommand(program);
   registerLinkCommand(program);
   registerStatusCommand(program);
