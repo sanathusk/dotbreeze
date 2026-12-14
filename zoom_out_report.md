@@ -1,17 +1,13 @@
 # Stage 5: Initial Zoom Out Review
 
-## Inventive Catalyst (`Mode: REVIEW`)
+## Zoom Out Review (`egm-zoom-out`)
 
-No false compromise detected.
+**Overall Assessment:** Pass
 
-## Zoom Out Review
+1. **Severity:** Nit
+   - **Affected Scope:** `Detailed Implementation` -> `2. src/lib/linker.ts (Modify)` (lines 90–94)
+   - **Simplicity Rationale:** Line 90 lists `ModuleStatusSummary` among the supporting types to extract, but lines 92–94 only define `LinkEntryState`, `LinkEntryStatus`, and `ModuleStatusReport`. Unless a separate summary-only type is actually needed, drop `ModuleStatusSummary` to avoid an unused type.
 
-**Overall Assessment**: Minimalist design that avoids over-engineering traps (glob matching, `linkType` variants, `auto_create_backup` config coupling, segregated backup stores) and stays at an appropriate architectural altitude.
+## Inventive Catalyst Review (`egm-inventive-catalyst`)
 
-### Findings
-
-1. **Major** — **Technical Plan > Key Components & File Changes > 3. Dependency Graph & Pre-Flight Validation**
-   - **Simplicity Rationale**: The plan distinguishes between a `depends` module being "not installed" vs. "installed but unlinked", and proposes prompting the user to install dependencies first. However, `dot.json` (`schemas/dot.schema.json`) only declares `installs: string[]`—there is no installation state tracking. Probing system/package-manager state to determine if a dependency is "installed" adds significant, unspecified complexity to `link`. If "installed" simply means "defined in `dot.json`" or "present on disk", clarify that; otherwise, drop the "not installed" check from `link` (YAGNI / separation of concerns).
-
-2. **Nit** — **Rollout & Migration**
-   - **Simplicity Rationale**: States that `linkType` / `-l, --link-type` is removed and existing non-interactive scripts must pass `--allow-unlinked-dependencies`, which contradicts **The Problem** ("Today, `dotbreeze` lacks a `link` command"). If `link` is brand new, this migration note is unnecessary.
+No false compromise detected

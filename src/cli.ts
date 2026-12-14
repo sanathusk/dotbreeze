@@ -1,6 +1,7 @@
 import { Command } from "commander";
 import { registerInitCommand } from "./commands/init.ts";
 import { registerLinkCommand } from "./commands/link.ts";
+import { registerStatusCommand } from "./commands/status.ts";
 import { getDefaultDotfilesDir } from "./config/loader.ts";
 import { getPackageVersion } from "./utils/version.ts";
 
@@ -19,6 +20,7 @@ export function createProgram(): Command {
 
   registerInitCommand(program);
   registerLinkCommand(program);
+  registerStatusCommand(program);
 
   return program;
 }

@@ -4,6 +4,7 @@ import {
   lstatSync,
   mkdirSync,
   readlinkSync,
+  realpathSync,
   renameSync,
   rmSync,
   symlinkSync,
@@ -186,4 +187,121 @@ export function linkModule(
   }
 
   return summary;
+}
+
+export type LinkEntryState = "linked" | "unlinked" | "broken" | "conflict" | "error";
+
+export interface LinkEntryStatus {
+  srcPath: string;
+  destPath: string;
+  state: LinkEntryState;
+  actualTarget?: string;
+  error?: string;
+}
+
+export interface ModuleStatusReport {
+  module: string;
+  total: number;
+  linked: number;
+  unlinked: number;
+  broken: number;
+  conflict: number;
+  error: number;
+  files: LinkEntryStatus[];
+}
+
+function isSameCanonicalPath(a: string, b: string): boolean {
+  try {
+    return realpathSync(a) === realpathSync(b);
+  } catch {
+    return false;
+  }
+}
+
+function inspectLinkEntry(
+  moduleName: string,
+  srcRel: string,
+  destRaw: string,
+  rootDir: string,
+): LinkEntryStatus {
+  const srcPath = resolve(rootDir, srcRel);
+  const destPath = resolve(expandHome(destRaw));
+  const relFromRoot = relative(rootDir, srcPath);
+
+  if (relFromRoot.startsWith("..") || relFromRoot === "") {
+    return {
+      srcPath,
+      destPath,
+      state: "error",
+      error: `Invalid link source "${srcRel}" in module "${moduleName}": escapes module root.`,
+    };
+  }
+
+  let stat: ReturnType<typeof lstatSync>;
+  try {
+    stat = lstatSync(destPath);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === "ENOENT") {
+      return { srcPath, destPath, state: "unlinked" };
+    }
+    return {
+      srcPath,
+      destPath,
+      state: "error",
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+
+  if (stat.isSymbolicLink()) {
+    const actualTarget = resolve(dirname(destPath), readlinkSync(destPath));
+    if (!existsSync(destPath) || !existsSync(srcPath)) {
+      return { srcPath, destPath, state: "broken", actualTarget };
+    }
+    if (actualTarget === srcPath || isSameCanonicalPath(destPath, srcPath)) {
+      return { srcPath, destPath, state: "linked" };
+    }
+    return { srcPath, destPath, state: "conflict", actualTarget };
+  }
+
+  return { srcPath, destPath, state: "conflict" };
+}
+
+/**
+ * Inspects all configured `links` for a single module without modifying the filesystem.
+ */
+export function inspectModuleStatus(
+  moduleName: string,
+  config: DotbreezeConfig,
+  dotfilesDir: string,
+  platform?: NodeJS.Platform,
+): ModuleStatusReport {
+  const entry = config.modules[moduleName];
+  if (!entry) {
+    throw new Error(`Unknown module: ${moduleName}`);
+  }
+
+  const { links } = resolveModulePlatformConfig(entry, platform);
+  const rootDir = resolve(dotfilesDir);
+  const report: ModuleStatusReport = {
+    module: moduleName,
+    total: 0,
+    linked: 0,
+    unlinked: 0,
+    broken: 0,
+    conflict: 0,
+    error: 0,
+    files: [],
+  };
+
+  for (const [srcRel, destinations] of Object.entries(links)) {
+    for (const destRaw of destinations) {
+      const status = inspectLinkEntry(moduleName, srcRel, destRaw, rootDir);
+      report.total += 1;
+      report[status.state] += 1;
+      report.files.push(status);
+    }
+  }
+
+  return report;
 }

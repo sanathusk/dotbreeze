@@ -1,13 +1,9 @@
 # Stage 8: Intermediate Zoom Out Review
 
-**Overall Assessment**: Pass. The additions from Comprehension and Critic stages are minimal, clear, and architecturally aligned. No new complexity, YAGNI violations, or altitude drops were introduced.
+**Overall Assessment:** Pass
 
-## Findings
+**Remaining Finding (carried from `zoom_out_report.md`):**
 
-1. **Nit** — **Rollout & Migration**
-   - **Simplicity Rationale**: References removing `linkType` / `-l, --link-type` and updating "existing non-interactive scripts", which contradicts **The Problem** ("Today, `dotbreeze` lacks a `link` command"). If `link` is brand new, these migration notes can be removed.
-
-## Verified Additions (No Issues)
-
-- **Dependency state definitions**: Defining _Installed_ via `which`/`where` on `PATH` and _Linked_ via existing symlinks resolves the Stage 5 Major finding without adding state-tracking infrastructure.
-- **Backup & conflict semantics**: Clarifying that `--backup` does not imply `--force`, specifying `yyyy-mm-dd-hh-mm-ss` with collision suffix, and handling dangling symlinks (`ENOENT` on dereference) are concise edge-case specifications at the right altitude.
+1. **Severity:** Nit
+   - **Affected Scope:** `Detailed Implementation` -> `2. src/lib/linker.ts (Modify)` (lines 90–94)
+   - **Simplicity Rationale:** Line 90 lists `ModuleStatusSummary` among the supporting types to extract, but lines 92–94 only define `LinkEntryState`, `LinkEntryStatus`, and `ModuleStatusReport`. Drop `ModuleStatusSummary` from line 90 unless a separate summary-only type is actually needed.

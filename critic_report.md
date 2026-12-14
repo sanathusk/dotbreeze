@@ -1,36 +1,19 @@
 # Stage 7: Critic Review
 
-## Design Critic Findings
+## Design Critique (`egm-design`)
 
-1. **Blocker — Missing `Risks & Mitigations` section (Standard Compliance Gap)**
-   - **Affected Scope:** `design_draft.md` vs. `feature-spec-standard.md` ("Risks & Limits").
-   - **Finding & Recommendation:** The spec omits a dedicated `## Risks & Mitigations` section. Add one covering failure modes such as Windows symlink permission requirements, partial-run state if linking fails partway through a dependency-ordered batch, and path traversal/escaping `<dotfiles>/<module>/`.
+1. **Severity:** Blocker — Missing "Risks & Mitigations" / "Risks & Limits" section in `FeatureRange` (lines 1..83).
+2. **Severity:** Major — Ambiguous precedence and edge cases in `inspectModuleStatus` classification rules (lines 59–64): dangling symlink to a different target, missing `srcPath` + missing `destPath`, and intermediate symlinked parent directories (e.g., `/var` vs `/private/var`).
+3. **Severity:** Major — `--json` commits to a "stable" schema (lines 20, 43, 69) without defining the schema or `actualTarget` null/omission rules in `FeatureRange`.
+4. **Severity:** Nit — Alternative 2 rejection rationale (lines 72–83) is circular; state the concrete trade-off.
 
-2. **Major — `command` field referenced in spec does not exist in `dot.schema.json`**
-   - **Affected Scope:** `design_draft.md` (`Dependency state definitions` and `Rollout & Migration`) vs. `schemas/dot.schema.json`.
-   - **Finding & Recommendation:** `dot.schema.json` defines `links`, `installs`, and `depends` on module objects, but has no `command` property. Either remove the `command` reference (and rely on module name / `installs`) or explicitly add `command` to `dot.schema.json` and update `Rollout & Migration`.
+## Structural Review (`egm-structural`)
 
-3. **Major — Dereferencing a broken foreign symlink during `--backup` is unhandled**
-   - **Affected Scope:** `design_draft.md` (`Backup & Rollback`).
-   - **Finding & Recommendation:** If `<name>` is a dangling/broken foreign symlink, dereferencing it will fail (`ENOENT`). Specify the fallback behavior (e.g., copy the symlink itself or warn and remove without dereferencing).
+1. **Severity:** Major — Missing **Risks & Mitigations** (or **Risks & Limits**) section within lines 1–83.
+2. **Severity:** Nit — Heading hierarchy (`H1` -> `H2` -> `H3` -> `H2`) and formatting are well-formed.
 
-4. **Nit — Platform override merge/precedence rules are underspecified**
-   - **Affected Scope:** `design_draft.md` (`Module & Platform Resolution`).
-   - **Finding & Recommendation:** State the exact precedence/merge order for top-level, `all`, and OS-specific `links`/`depends` blocks.
+## Style Review (`egm-style`)
 
-## Structural Findings
-
-1. **Major — Missing Required Section: `Risks & Mitigations` (`Risks & Limits`)**
-   - **Affected Scope:** Document structure.
-   - **Finding & Recommendation:** `feature-spec-standard.md` mandates a dedicated `Risks & Mitigations` section calling out constraints, failure modes, security implications, and scalability limits.
-
-## Style Findings
-
-1. **Major — `Overview` vs. `Idempotent Linking, Backup & Rollback` contradiction**
-   - **Finding & Recommendation:** `Overview` says `"fails on conflicting files unless --force or --backup is passed"`, which contradicts `"--backup does not imply --force"`. Clarify that conflicts fail unless `--force` is passed.
-
-2. **Major — `Key Components & File Changes §1` & `Testing & Verification` omit `--force` requirement for `--backup`**
-   - **Finding & Recommendation:** Clarify `"when used with --force"` in both places.
-
-3. **Nit — `Open Questions` process meta-commentary**
-   - **Finding & Recommendation:** Replace `"None remaining for TASK-14 design drafting; ready for Goldfish review and implementation planning."` with `"None."`
+1. **Severity:** Nit — Uncalibrated "stable" claim for JSON schema (lines 9, 20, 69).
+2. **Severity:** Nit — Synonym redundancy ("broken/dangling symlinks" on line 18).
+3. **Severity:** Nit — Awkward third-person self-reference ("_Rejected by author:_ The author prefers..." on lines 76, 79, 82).

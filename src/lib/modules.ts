@@ -60,6 +60,7 @@ export function resolveModulePlatformConfig(
 export interface ResolveTargetModulesOptions {
   all: boolean;
   isInteractive?: boolean;
+  promptMessage?: string;
   promptSelect?: (sortedModules: string[]) => Promise<string[]>;
 }
 
@@ -103,7 +104,7 @@ export async function resolveTargetModules(
   }
 
   return checkbox({
-    message: "Select modules to link:",
+    message: options.promptMessage ?? "Select modules to link:",
     choices: sorted.map((name) => ({ name, value: name })),
   });
 }
