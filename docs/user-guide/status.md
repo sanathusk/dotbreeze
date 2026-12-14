@@ -8,18 +8,18 @@ Inspect the link status of configured dotfile modules without modifying the file
 dotbreeze status [DOTS...] [options]
 ```
 
-* **`dotbreeze status <module1> [module2 ...]`**: Check one or more specific modules.
-* **`dotbreeze status --all`**: Check all modules configured in `dot.json`.
-* **`dotbreeze status`** (no arguments): Opens an interactive module selector in a terminal. Errors in non-interactive environments (such as CI or piped input).
+- **`dotbreeze status <module1> [module2 ...]`**: Check one or more specific modules.
+- **`dotbreeze status --all`**: Check all modules configured in `dot.json`.
+- **`dotbreeze status`** (no arguments): Opens an interactive module selector in a terminal. Errors in non-interactive environments (such as CI or piped input).
 
 ## Options
 
-| Flag | Description |
-| :--- | :--- |
-| `-a, --all` | Check status of all configured modules. |
-| `-v, --verbose` | Show per-file `source -> destination` details for all entries, including `linked` files. |
-| `--json` | Output status as JSON (`{ "modules": [...] }`). Requires `<DOTS...>` or `--all`. |
-| `-d, --dotfiles <DOTFILES>` | Path to the dotfiles directory (global option). |
+| Flag                        | Description                                                                              |
+| :-------------------------- | :--------------------------------------------------------------------------------------- |
+| `-a, --all`                 | Check status of all configured modules.                                                  |
+| `-v, --verbose`             | Show per-file `source -> destination` details for all entries, including `linked` files. |
+| `--json`                    | Output status as JSON (`{ "modules": [...] }`). Requires `<DOTS...>` or `--all`.         |
+| `-d, --dotfiles <DOTFILES>` | Path to the dotfiles directory (global option).                                          |
 
 ## Output & Link States
 
@@ -33,11 +33,11 @@ zsh: 2/4 linked
 
 Each configured link is classified into one of five states:
 
-* **`linked`**: Destination is a symlink pointing to the expected source file, and the source file exists.
-* **`unlinked`**: Destination does not exist.
-* **`broken`**: Destination is a dangling symlink, or the source file is missing.
-* **`conflict`**: Destination exists as a regular file, directory, or a symlink pointing to a different target.
-* **`error`**: Source path escapes the dotfiles root, or a filesystem error (such as `EACCES`) occurred.
+- **`linked`**: Destination is a symlink pointing to the expected source file, and the source file exists.
+- **`unlinked`**: Destination does not exist.
+- **`broken`**: Destination is a dangling symlink, or the source file is missing.
+- **`conflict`**: Destination exists as a regular file, directory, or a symlink pointing to a different target.
+- **`error`**: Source path escapes the dotfiles root, or a filesystem error (such as `EACCES`) occurred.
 
 ## JSON Output
 
@@ -68,5 +68,5 @@ Passing `--json` prints a machine-readable report containing per-module counts a
 
 ## Exit Codes
 
-* **`0`**: Command completed successfully (even if modules are unlinked, broken, or have conflicts).
-* **Non-zero**: Invalid usage (e.g., `--json` without module names or `--all`), missing `dot.json`, unknown module name, or non-interactive invocation without arguments.
+- **`0`**: Command completed successfully (even if modules are unlinked, broken, or have conflicts).
+- **Non-zero**: Invalid usage (e.g., `--json` without module names or `--all`), missing `dot.json`, unknown module name, or non-interactive invocation without arguments.
