@@ -1,0 +1,138 @@
+name: Release & Homebrew Tap
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - target: darwin-arm64
+            bun_target: bun-darwin-arm64
+          - target: darwin-x64
+            bun_target: bun-darwin-x64
+          - target: linux-arm64
+            bun_target: bun-linux-arm64
+          - target: linux-x64
+            bun_target: bun-linux-x64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Build binary
+        run: |
+          mkdir -p dist
+          bun build --compile --target=${{ matrix.bun_target }} ./index.ts --outfile dist/dotbreeze
+      - name: Package tarball
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          tar -czf "dotbreeze-${VERSION}-${{ matrix.target }}.tar.gz" -C dist dotbreeze
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.target }}
+          path: dotbreeze-*.tar.gz
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Generate checksums
+        working-directory: artifacts
+        run: sha256sum dotbreeze-*.tar.gz > checksums.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/dotbreeze-*.tar.gz
+            artifacts/checksums.txt
+          generate_release_notes: true
+
+  update-homebrew:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - uses: actions/checkout@v4
+        with:
+          repository: sanathusk/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: homebrew-tap
+
+      - name: Update Formula/dotbreeze.rb
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          TAG="${GITHUB_REF_NAME}"
+          BASE_URL="https://github.com/sanathusk/dotbreeze/releases/download/${TAG}"
+
+          SHA_DARWIN_ARM64=$(sha256sum "artifacts/dotbreeze-${VERSION}-darwin-arm64.tar.gz" | awk '{print $1}')
+          SHA_DARWIN_X64=$(sha256sum "artifacts/dotbreeze-${VERSION}-darwin-x64.tar.gz" | awk '{print $1}')
+          SHA_LINUX_ARM64=$(sha256sum "artifacts/dotbreeze-${VERSION}-linux-arm64.tar.gz" | awk '{print $1}')
+          SHA_LINUX_X64=$(sha256sum "artifacts/dotbreeze-${VERSION}-linux-x64.tar.gz" | awk '{print $1}')
+
+          mkdir -p homebrew-tap/Formula
+          cat > homebrew-tap/Formula/dotbreeze.rb <<EOF
+          class Dotbreeze < Formula
+            desc "A dotfiles manager CLI that makes dotfile management a breeze"
+            homepage "https://github.com/sanathusk/dotbreeze"
+            version "${VERSION}"
+            license "Apache-2.0"
+
+            on_macos do
+              if Hardware::CPU.arm?
+                url "${BASE_URL}/dotbreeze-${VERSION}-darwin-arm64.tar.gz"
+                sha256 "${SHA_DARWIN_ARM64}"
+              else
+                url "${BASE_URL}/dotbreeze-${VERSION}-darwin-x64.tar.gz"
+                sha256 "${SHA_DARWIN_X64}"
+              end
+            end
+
+            on_linux do
+              if Hardware::CPU.arm?
+                url "${BASE_URL}/dotbreeze-${VERSION}-linux-arm64.tar.gz"
+                sha256 "${SHA_LINUX_ARM64}"
+              else
+                url "${BASE_URL}/dotbreeze-${VERSION}-linux-x64.tar.gz"
+                sha256 "${SHA_LINUX_X64}"
+              end
+            end
+
+            def install
+              bin.install "dotbreeze"
+            end
+
+            test do
+              assert_match version.to_s, shell_output("#{bin}/dotbreeze --version")
+            end
+          end
+          EOF
+
+      - name: Commit and push formula
+        working-directory: homebrew-tap
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/dotbreeze.rb
+          if git diff --cached --quiet; then
+            echo "No changes to Formula/dotbreeze.rb"
+            exit 0
+          fi
+          git commit -m "dotbreeze ${GITHUB_REF_NAME#v}"
+          git push

@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { confirm, input } from "@inquirer/prompts";
 import type { Command } from "commander";
 import {
   DEFAULT_DOT_SCHEMA_URL,
@@ -16,7 +17,10 @@ export interface InitOptions {
   dryRun: boolean;
   force?: boolean;
   backup?: boolean;
+  yes?: boolean;
   now?: Date;
+  confirmInitGit?: () => Promise<boolean>;
+  promptRepoUrl?: () => Promise<string | undefined>;
 }
 
 const STARTER_CONFIG: DotbreezeConfig = {
@@ -30,8 +34,25 @@ const STARTER_CONFIG: DotbreezeConfig = {
  * Executes `dotbreeze init [REPO]` to initialize the dotfiles directory,
  * git repository, and starter `dot.json`.
  */
-export function runInit(options: InitOptions): void {
-  const { repo, dotfilesDir, dryRun, force = false, backup = false, now } = options;
+export async function runInit(options: InitOptions): Promise<void> {
+  const {
+    repo,
+    dotfilesDir,
+    dryRun,
+    force = false,
+    backup = false,
+    yes = false,
+    now,
+    confirmInitGit = () =>
+      confirm({
+        message: `Initialize a git repository in ${dotfilesDir}?`,
+        default: true,
+      }),
+    promptRepoUrl = () =>
+      input({
+        message: "GitHub repository URL (optional, press Enter to skip):",
+      }),
+  } = options;
   const configPath = join(dotfilesDir, getDefaultConfigFilename());
   const timestamp = formatBackupTimestamp(now);
 
@@ -66,25 +87,39 @@ export function runInit(options: InitOptions): void {
   }
 
   const gitDir = join(dotfilesDir, ".git");
-  if (!existsSync(gitDir)) {
-    const initResult = Bun.spawnSync(["git", "init"], {
-      cwd: dotfilesDir,
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    if (initResult.exitCode !== 0) {
-      const stderr = initResult.stderr.toString().trim();
-      throw new Error(
-        `git init failed in ${dotfilesDir}: ${stderr || `exit code ${initResult.exitCode}`}`,
-      );
+  let gitInitialized = existsSync(gitDir);
+  let resolvedRepo = repo?.trim() || undefined;
+
+  if (!gitInitialized) {
+    const shouldInitGit = yes ? true : await confirmInitGit();
+    if (shouldInitGit) {
+      const initResult = Bun.spawnSync(["git", "init"], {
+        cwd: dotfilesDir,
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      if (initResult.exitCode !== 0) {
+        const stderr = initResult.stderr.toString().trim();
+        throw new Error(
+          `git init failed in ${dotfilesDir}: ${stderr || `exit code ${initResult.exitCode}`}`,
+        );
+      }
+      console.log(`Initialized git repository in ${dotfilesDir}`);
+      gitInitialized = true;
+
+      if (!resolvedRepo && !yes) {
+        const promptedRepo = await promptRepoUrl();
+        resolvedRepo = promptedRepo?.trim() || undefined;
+      }
+    } else {
+      console.log("Skipped git repository initialization.");
     }
-    console.log(`Initialized git repository in ${dotfilesDir}`);
   } else {
     console.log(`Git repository already initialized in ${dotfilesDir}`);
   }
 
-  if (repo) {
-    const remoteResult = Bun.spawnSync(["git", "remote", "add", "origin", repo], {
+  if (resolvedRepo && gitInitialized) {
+    const remoteResult = Bun.spawnSync(["git", "remote", "add", "origin", resolvedRepo], {
       cwd: dotfilesDir,
       stdout: "pipe",
       stderr: "pipe",
@@ -95,7 +130,7 @@ export function runInit(options: InitOptions): void {
         `git remote add origin failed: ${stderr || `exit code ${remoteResult.exitCode}`}`,
       );
     }
-    console.log(`Added git remote origin: ${repo}`);
+    console.log(`Added git remote origin: ${resolvedRepo}`);
   }
 
   if (!existsSync(configPath)) {
@@ -129,21 +164,23 @@ export function registerInitCommand(program: Command): void {
       "Back up existing dot.json to <name>.<timestamp>.backup before overwriting",
       false,
     )
+    .option("-y, --yes", "Initialize git repository without prompting", false)
     .action(
-      (
+      async (
         repo: string | undefined,
-        cmdOpts: { force: boolean; backup: boolean },
+        cmdOpts: { force: boolean; backup: boolean; yes: boolean },
         command: Command,
       ) => {
         const opts = command.optsWithGlobals<GlobalOptions>();
         const dotfilesDir = expandHome(opts.dotfiles);
 
-        runInit({
+        await runInit({
           repo,
           dotfilesDir,
           dryRun: opts.dryRun,
           force: cmdOpts.force,
           backup: cmdOpts.backup,
+          yes: cmdOpts.yes,
         });
       },
     );

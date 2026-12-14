@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod";
-
-const DEFAULT_PACKAGE_JSON_URL = new URL("../../package.json", import.meta.url);
+import pkg from "../../package.json" with { type: "json" };
 
 const packageJsonSchema = z.object({
   version: z.string().trim().min(1),
@@ -10,11 +9,9 @@ const packageJsonSchema = z.object({
 /**
  * Reads and validates the package version from package.json without hardcoding it.
  */
-export function getPackageVersion(
-  packageJsonPath: string | URL = DEFAULT_PACKAGE_JSON_URL,
-): string {
-  const raw = readFileSync(packageJsonPath, "utf8");
-  const parsed: unknown = JSON.parse(raw);
+export function getPackageVersion(packageJsonPath?: string | URL): string {
+  const parsed: unknown =
+    packageJsonPath === undefined ? pkg : JSON.parse(readFileSync(packageJsonPath, "utf8"));
 
   const result = packageJsonSchema.safeParse(parsed);
   if (!result.success) {
