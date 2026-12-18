@@ -14,7 +14,7 @@
     "lint:fix": "biome check --write .",
     "build:binary": "bun build --compile ./index.ts --outfile dist/dotbreeze",
     "prepare": "husky",
-    "schema:generate": "bun -e 'import { mkdirSync, writeFileSync } from \"node:fs\"; import { generateDotJsonSchema } from \"./src/config/schema.ts\"; mkdirSync(\"schemas\", { recursive: true }); writeFileSync(\"schemas/dot.schema.json\", JSON.stringify(generateDotJsonSchema(), null, 2) + \"\\n\", \"utf8\");' && biome format --write schemas/dot.schema.json"
+    "schema:generate": "bun scripts/generate-schema.ts && biome format --write schemas/dot.schema.json"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
