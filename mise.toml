@@ -1,0 +1,49 @@
+[tools]
+bun = "1.4.4"
+
+# ==============================================================================
+# Atomic Tasks
+# ==============================================================================
+
+[tasks.lint]
+description = "Run Biome lint and format checks"
+run = "bun run lint"
+
+[tasks.typecheck]
+description = "Run TypeScript type checks"
+run = "bun run typecheck"
+
+[tasks.static_analysis]
+description = "Run static analysis"
+# TODO: Decide on and integrate a static analysis tool in the future
+run = "echo 'TODO: static analysis placeholder — tool to be decided'"
+
+[tasks.review]
+description = "Post-check review step (runs after linting, typecheck, and static analysis)"
+run = "echo 'Review step: all linting, typecheck, and static analysis checks completed'"
+
+[tasks.test]
+description = "Run unit tests"
+run = "bun test"
+
+[tasks.schema_generate]
+description = "Generate JSON schema from Zod definitions"
+run = "bun run schema:generate"
+
+# ==============================================================================
+# Composed Tasks
+# ==============================================================================
+
+[tasks.code_quality_check]
+description = "Run biome lint, TypeScript type checks, static analysis, and review"
+depends = ["lint", "typecheck", "static_analysis"]
+run = "mise run review"
+
+[tasks.pre_commit]
+description = "Fast checks before committing"
+depends = ["schema_generate"]
+run = "bunx biome check --write --staged --no-errors-on-unmatched"
+
+[tasks.pre_push]
+description = "Full quality and test checks before pushing"
+depends = ["code_quality_check", "test"]

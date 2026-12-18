@@ -1,2 +1,1 @@
-bun run schema:generate
-bunx biome check --staged --no-errors-on-unmatched
+mise run pre_commit
