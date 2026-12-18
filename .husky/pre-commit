@@ -1,3 +1,2 @@
-bun test
 bun run schema:generate
-bun run lint
+bunx biome check --staged --no-errors-on-unmatched

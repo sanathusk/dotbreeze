@@ -207,9 +207,6 @@
       }
     }
   },
-  "required": [
-    "$schema",
-    "dotfiles"
-  ],
+  "required": ["$schema", "dotfiles"],
   "additionalProperties": false
 }
