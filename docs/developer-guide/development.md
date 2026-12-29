@@ -32,7 +32,7 @@ dotbreeze --help
 ## Typechecking
 
 ```bash
-bun run typecheck
+bun run typescript_typecheck
 ```
 
 ## Testing

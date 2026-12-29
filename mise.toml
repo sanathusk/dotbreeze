@@ -1,49 +1,74 @@
 [tools]
 bun = "1.4.4"
 
-# ==============================================================================
+# ##############################################################################
 # Atomic Tasks
-# ==============================================================================
+# ##############################################################################
 
-[tasks.lint]
-description = "Run Biome lint and format checks"
-run = "bun run lint"
+[tasks.biome_check_staged]
+tags = ["pre-commit"]
+description = "Run Biome check with safe auto-fixes on staged files"
+run = "bunx biome check --write --staged --no-errors-on-unmatched"
+
+[tasks.biome_check]
+description = "Run Biome check with safe auto-fixes across the entire project"
+run = "biome check --write --no-errors-on-unmatched"
+
+[tasks.typecheck_staged]
+tags = ["pre-commit"]
+description = "Run TypeScript type checks if any TS/TSX files are staged"
+run = '''
+files=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.(ts|tsx)$' || true)
+if [ -n "$files" ]; then
+  echo "$files" | xargs bun run typescript_typecheck
+fi
+'''
+run_windows = '''
+$files = git diff --cached --name-only --diff-filter=ACMR | Where-Object { $_ -match '\.(ts|tsx)$' }
+if ($files) { bun run typescript_typecheck @files }
+'''
 
 [tasks.typecheck]
-description = "Run TypeScript type checks"
-run = "bun run typecheck"
+description = "Run TypeScript type checks across the entire project"
+run = "bun run typescript_typecheck"
+
 
 [tasks.static_analysis]
 description = "Run static analysis"
 # TODO: Decide on and integrate a static analysis tool in the future
-run = "echo 'TODO: static analysis placeholder — tool to be decided'"
+run = "echo TODO: static analysis placeholder — tool to be decided"
 
 [tasks.review]
 description = "Post-check review step (runs after linting, typecheck, and static analysis)"
-run = "echo 'Review step: all linting, typecheck, and static analysis checks completed'"
+run = "echo Review step: all linting, typecheck, and static analysis checks completed"
 
 [tasks.test]
 description = "Run unit tests"
 run = "bun test"
 
-[tasks.schema_generate]
-description = "Generate JSON schema from Zod definitions"
-run = "bun run schema:generate"
-
-# ==============================================================================
+# ##############################################################################
 # Composed Tasks
-# ==============================================================================
+# ##############################################################################
 
 [tasks.code_quality_check]
 description = "Run biome lint, TypeScript type checks, static analysis, and review"
-depends = ["lint", "typecheck", "static_analysis"]
-run = "mise run review"
+depends = ["typecheck", "biome_check"]
+
+
+# ##############################################################################
+# Pre-commit and Pre-push Hooks
+# ##############################################################################
 
 [tasks.pre_commit]
 description = "Fast checks before committing"
-depends = ["schema_generate"]
-run = "bunx biome check --write --staged --no-errors-on-unmatched"
+depends = ["biome_check_staged", "typecheck_staged"]
 
 [tasks.pre_push]
 description = "Full quality and test checks before pushing"
-depends = ["code_quality_check", "test"]
+depends = ["code_quality_check"]
+run = [
+  {task = "static_analysis"},
+  {task = "review"},
+  {task = "test"}, 
+  "echo Pre-push checks completed"
+]

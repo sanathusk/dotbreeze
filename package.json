@@ -9,9 +9,12 @@
   },
   "scripts": {
     "test": "bun test",
-    "typecheck": "bun check",
-    "lint": "biome check .",
-    "lint:fix": "biome check --write .",
+    "typescript_typecheck": "bun check",
+    "check": "biome check ",
+    "check:across": "biome check .",
+    "check:fix-safe": "biome check --write",
+    "check:fix-safe-across": "biome check --write .",
+
     "build:binary": "bun build --compile ./index.ts --outfile dist/dotbreeze",
     "prepare": "husky",
     "schema:generate": "bun scripts/generate-schema.ts && biome format --write schemas/dot.schema.json"
