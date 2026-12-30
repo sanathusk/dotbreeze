@@ -169,9 +169,13 @@ export function runImport(
     const destPath = join(moduleDir, name);
     const realSrcPath = resolveRealPath(srcPath);
     const realDestPath = join(resolveRealPath(dirname(destPath)), basename(destPath));
+    const resolvedSrcPath = resolve(srcPath);
+    const resolvedDestPath = resolve(destPath);
     if (
       isSameOrInsidePath(realSrcPath, realDestPath) ||
-      isSameOrInsidePath(realDestPath, realSrcPath)
+      isSameOrInsidePath(realDestPath, realSrcPath) ||
+      isSameOrInsidePath(resolvedSrcPath, resolvedDestPath) ||
+      isSameOrInsidePath(resolvedDestPath, resolvedSrcPath)
     ) {
       throw new CliError(
         `Cannot import "${srcPath}" into "${destPath}": source is the destination, an ancestor, or a descendant of it.`,

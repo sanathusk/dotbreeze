@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -272,6 +273,30 @@ describe("import command", () => {
     expect(summary).toEqual({ imported: 0, overwritten: 1 });
     expect(readFileSync(join(moduleDir, "config"), "utf8")).toBe("real content");
     expect(readFileSync(fileSrc, "utf8")).toBe("real content");
+  });
+
+  it("rejects forced import when source path traverses a destination directory symlink", () => {
+    const outsideDir = join(sourceDir, "outside");
+    const nestedDir = join(outsideDir, "nested");
+    mkdirSync(nestedDir, { recursive: true });
+    const nestedFile = join(nestedDir, "config");
+    writeFileSync(nestedFile, "nested content");
+
+    const moduleDir = join(dotfilesDir, "app");
+    mkdirSync(moduleDir, { recursive: true });
+    const destLink = join(moduleDir, "config");
+    symlinkSync(outsideDir, destLink);
+
+    expect(() =>
+      runImport("app", [join(destLink, "nested", "config")], {
+        force: true,
+        dryRun: false,
+        dotfilesDir,
+      }),
+    ).toThrow(/source is the destination, an ancestor, or a descendant/i);
+
+    expect(lstatSync(destLink).isSymbolicLink()).toBe(true);
+    expect(readFileSync(nestedFile, "utf8")).toBe("nested content");
   });
 
   it("detects dangling symlink at destination as existing target", () => {
