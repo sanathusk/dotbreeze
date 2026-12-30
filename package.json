@@ -15,7 +15,9 @@
     "check:fix-safe": "biome check --write",
     "check:fix-safe-across": "biome check --write .",
 
-    "build:binary": "bun build --compile ./index.ts --outfile dist/dotbreeze",
+    "binary:build": "bun build --compile ./index.ts --outfile dist/dotbreeze",
+    "binary:apply": "bun run binary:build && cp dist/dotbreeze ~/.local/bin",
+
     "prepare": "husky",
     "schema:generate": "bun scripts/generate-schema.ts && biome format --write schemas/dot.schema.json"
   },

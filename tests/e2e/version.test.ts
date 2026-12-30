@@ -12,7 +12,7 @@ describe("E2E: version flag", () => {
   let tempDir: string;
 
   beforeAll(async () => {
-    const result = await $`bun run build:binary`.cwd(ROOT_DIR).nothrow();
+    const result = await $`bun run binary:build`.cwd(ROOT_DIR).nothrow();
     if (result.exitCode !== 0) {
       throw new Error(`Failed to build binary: ${result.stderr.toString()}`);
     }
