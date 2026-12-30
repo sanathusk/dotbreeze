@@ -1,7 +1,40 @@
 import { checkbox } from "@inquirer/prompts";
 import type { DotbreezeConfig, DotfileEntryConfig } from "../config/loader.ts";
+import { CliError } from "../utils/errors.ts";
 
+export const VALID_PLATFORMS = ["darwin", "linux", "windows", "all"] as const;
 export type PlatformKey = "darwin" | "linux" | "windows";
+export type PlatformScope = (typeof VALID_PLATFORMS)[number];
+
+/**
+ * Validates that a module name is a single path segment without `/` or `\`.
+ */
+export function validateModuleName(moduleName: string): void {
+  if (
+    moduleName.length === 0 ||
+    moduleName === "." ||
+    moduleName === ".." ||
+    moduleName.includes("/") ||
+    moduleName.includes("\\")
+  ) {
+    throw new CliError(
+      `Invalid module name "${moduleName}". Must be a single path segment without "/" or "\\".`,
+    );
+  }
+}
+
+/**
+ * Validates an optional platform scope (`darwin`, `linux`, `windows`, or `all`).
+ */
+export function validatePlatform(platform?: string): PlatformScope | undefined {
+  if (platform === undefined) return undefined;
+  if (!(VALID_PLATFORMS as readonly string[]).includes(platform)) {
+    throw new CliError(
+      `Invalid --platform value "${platform}". Expected one of: ${VALID_PLATFORMS.join(", ")}.`,
+    );
+  }
+  return platform as PlatformScope;
+}
 
 export interface ResolvedModuleConfig {
   links: Record<string, string[]>;

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Command } from "commander";
 import type { z } from "zod";
@@ -102,6 +102,14 @@ export function loadConfig(options: { dotfilesDir: string }): LoadedConfig {
     configPath: resolvedPath,
     exists: true,
   };
+}
+
+/**
+ * Validates and writes a `DotbreezeConfig` object to `configPath` as formatted JSON.
+ */
+export function saveConfig(configPath: string, config: DotbreezeConfig): void {
+  const validated = parseDotbreezeConfig(config, configPath);
+  writeFileSync(configPath, `${JSON.stringify(validated, null, 2)}\n`, "utf8");
 }
 
 /**

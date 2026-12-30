@@ -1,5 +1,6 @@
 import { Command } from "commander";
 import { registerDoctorCommand } from "./commands/doctor.ts";
+import { registerImportCommand } from "./commands/import.ts";
 import { registerInitCommand } from "./commands/init.ts";
 import { registerLinkCommand } from "./commands/link.ts";
 import { registerStatusCommand } from "./commands/status.ts";
@@ -21,6 +22,7 @@ export function createProgram(): Command {
     .option("-r, --dry-run", "Preview changes without modifying filesystem", false);
 
   registerDoctorCommand(program);
+  registerImportCommand(program);
   registerInitCommand(program);
   registerLinkCommand(program);
   registerStatusCommand(program);
