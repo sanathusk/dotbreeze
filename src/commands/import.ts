@@ -1,5 +1,5 @@
-import { cpSync, lstatSync, mkdirSync, rmSync } from "node:fs";
-import { basename, join, relative, resolve, sep } from "node:path";
+import { cpSync, lstatSync, mkdirSync, realpathSync, rmSync } from "node:fs";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type { Command } from "commander";
 import {
   type DotbreezeConfig,
@@ -82,6 +82,28 @@ function pathExists(filePath: string): boolean {
   }
 }
 
+function resolveRealPath(filePath: string): string {
+  const resolved = resolve(filePath);
+  const missingSegments: string[] = [];
+  let current = resolved;
+
+  while (true) {
+    try {
+      return join(realpathSync(current), ...missingSegments.reverse());
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
+        throw err;
+      }
+      const parent = dirname(current);
+      if (parent === current) {
+        return resolved;
+      }
+      missingSegments.push(basename(current));
+      current = parent;
+    }
+  }
+}
+
 function isSameOrInsidePath(srcPath: string, destPath: string): boolean {
   if (srcPath === destPath) return true;
   const rel = relative(srcPath, destPath);
@@ -145,9 +167,14 @@ export function runImport(
     seenBasenames.add(name);
 
     const destPath = join(moduleDir, name);
-    if (isSameOrInsidePath(srcPath, destPath)) {
+    const realSrcPath = resolveRealPath(srcPath);
+    const realDestPath = resolveRealPath(destPath);
+    if (
+      isSameOrInsidePath(realSrcPath, realDestPath) ||
+      isSameOrInsidePath(realDestPath, realSrcPath)
+    ) {
       throw new CliError(
-        `Cannot import "${srcPath}" into "${destPath}": source is the destination or an ancestor of it.`,
+        `Cannot import "${srcPath}" into "${destPath}": source is the destination, an ancestor, or a descendant of it.`,
       );
     }
 

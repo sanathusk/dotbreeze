@@ -218,12 +218,42 @@ describe("import command", () => {
 
     expect(() =>
       runImport("shell", [selfFile], { force: true, dryRun: false, dotfilesDir }),
-    ).toThrow(/source is the destination or an ancestor/);
+    ).toThrow(/source is the destination, an ancestor, or a descendant/);
     expect(readFileSync(selfFile, "utf8")).toBe("keep me");
 
     expect(() =>
       runImport("shell", [dotfilesDir], { force: true, dryRun: false, dotfilesDir }),
-    ).toThrow(/source is the destination or an ancestor/);
+    ).toThrow(/source is the destination, an ancestor, or a descendant/);
+  });
+
+  it("rejects importing a descendant path inside the destination even with --force", () => {
+    const nestedDir = join(dotfilesDir, "app", "config", "nested");
+    const nestedConfig = join(nestedDir, "config");
+    mkdirSync(nestedDir, { recursive: true });
+    writeFileSync(nestedConfig, "nested content");
+
+    expect(() =>
+      runImport("app", [nestedConfig], { force: true, dryRun: false, dotfilesDir }),
+    ).toThrow(/source is the destination, an ancestor, or a descendant/);
+    expect(readFileSync(nestedConfig, "utf8")).toBe("nested content");
+  });
+
+  it("rejects self-import through a symlinked dotfiles directory even with --force", () => {
+    const selfFile = join(dotfilesDir, "shell", ".zshrc");
+    mkdirSync(join(dotfilesDir, "shell"), { recursive: true });
+    writeFileSync(selfFile, "keep me via real path");
+
+    const linkedDotfilesDir = join(tempDir, "dotfiles-link");
+    symlinkSync(dotfilesDir, linkedDotfilesDir);
+
+    expect(() =>
+      runImport("shell", [selfFile], {
+        force: true,
+        dryRun: false,
+        dotfilesDir: linkedDotfilesDir,
+      }),
+    ).toThrow(/source is the destination, an ancestor, or a descendant/);
+    expect(readFileSync(selfFile, "utf8")).toBe("keep me via real path");
   });
 
   it("detects dangling symlink at destination as existing target", () => {
