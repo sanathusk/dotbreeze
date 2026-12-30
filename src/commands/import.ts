@@ -168,7 +168,7 @@ export function runImport(
 
     const destPath = join(moduleDir, name);
     const realSrcPath = resolveRealPath(srcPath);
-    const realDestPath = resolveRealPath(destPath);
+    const realDestPath = join(resolveRealPath(dirname(destPath)), basename(destPath));
     if (
       isSameOrInsidePath(realSrcPath, realDestPath) ||
       isSameOrInsidePath(realDestPath, realSrcPath)

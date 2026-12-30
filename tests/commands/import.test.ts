@@ -256,6 +256,24 @@ describe("import command", () => {
     expect(readFileSync(selfFile, "utf8")).toBe("keep me via real path");
   });
 
+  it("allows forced import when destination is a symlink pointing to the source", () => {
+    const fileSrc = join(sourceDir, "config");
+    writeFileSync(fileSrc, "real content");
+    const moduleDir = join(dotfilesDir, "app");
+    mkdirSync(moduleDir, { recursive: true });
+    symlinkSync(fileSrc, join(moduleDir, "config"));
+
+    const summary = runImport("app", [fileSrc], {
+      force: true,
+      dryRun: false,
+      dotfilesDir,
+    });
+
+    expect(summary).toEqual({ imported: 0, overwritten: 1 });
+    expect(readFileSync(join(moduleDir, "config"), "utf8")).toBe("real content");
+    expect(readFileSync(fileSrc, "utf8")).toBe("real content");
+  });
+
   it("detects dangling symlink at destination as existing target", () => {
     const fileSrc = join(sourceDir, ".zshrc");
     writeFileSync(fileSrc, "content");
