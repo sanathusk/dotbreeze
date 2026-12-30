@@ -1,5 +1,5 @@
 import { cpSync, lstatSync, mkdirSync, realpathSync, rmSync } from "node:fs";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Command } from "commander";
 import {
   type DotbreezeConfig,
@@ -26,6 +26,10 @@ export interface ImportSummary {
 interface PlannedImport {
   srcPath: string;
   destPath: string;
+  realSrcPath: string;
+  realDestPath: string;
+  resolvedSrcPath: string;
+  resolvedDestPath: string;
   relKey: string;
   configDest: string;
   destExists: boolean;
@@ -107,7 +111,7 @@ function resolveRealPath(filePath: string): string {
 function isSameOrInsidePath(srcPath: string, destPath: string): boolean {
   if (srcPath === destPath) return true;
   const rel = relative(srcPath, destPath);
-  return rel.length > 0 && rel !== ".." && !rel.startsWith(`..${sep}`);
+  return rel.length > 0 && !isAbsolute(rel) && rel !== ".." && !rel.startsWith(`..${sep}`);
 }
 
 /**
@@ -136,6 +140,13 @@ export function runImport(
   }
 
   const moduleDir = resolve(dotfilesDir, moduleName);
+  const realDotfilesDir = resolveRealPath(dotfilesDir);
+  const realModuleDir = resolveRealPath(moduleDir);
+  if (!isSameOrInsidePath(realDotfilesDir, realModuleDir)) {
+    throw new CliError(
+      `Module directory "${moduleDir}" resolves outside the dotfiles directory "${dotfilesDir}".`,
+    );
+  }
   const existingEntry = loaded.config.modules?.[moduleName] ?? {};
   const existingLinks = getTargetLinks(existingEntry, platform);
   const seenBasenames = new Set<string>();
@@ -171,16 +182,6 @@ export function runImport(
     const realDestPath = join(resolveRealPath(dirname(destPath)), basename(destPath));
     const resolvedSrcPath = resolve(srcPath);
     const resolvedDestPath = resolve(destPath);
-    if (
-      isSameOrInsidePath(realSrcPath, realDestPath) ||
-      isSameOrInsidePath(realDestPath, realSrcPath) ||
-      isSameOrInsidePath(resolvedSrcPath, resolvedDestPath) ||
-      isSameOrInsidePath(resolvedDestPath, resolvedSrcPath)
-    ) {
-      throw new CliError(
-        `Cannot import "${srcPath}" into "${destPath}": source is the destination, an ancestor, or a descendant of it.`,
-      );
-    }
 
     const relKey = `${moduleName}/${name}`;
     const configDest = collapseHome(srcPath);
@@ -202,11 +203,30 @@ export function runImport(
     plans.push({
       srcPath,
       destPath,
+      realSrcPath,
+      realDestPath,
+      resolvedSrcPath,
+      resolvedDestPath,
       relKey,
       configDest,
       destExists,
       configKeyExists,
     });
+  }
+
+  for (const destPlan of plans) {
+    for (const srcPlan of plans) {
+      if (
+        isSameOrInsidePath(srcPlan.realSrcPath, destPlan.realDestPath) ||
+        isSameOrInsidePath(destPlan.realDestPath, srcPlan.realSrcPath) ||
+        isSameOrInsidePath(srcPlan.resolvedSrcPath, destPlan.resolvedDestPath) ||
+        isSameOrInsidePath(destPlan.resolvedDestPath, srcPlan.resolvedSrcPath)
+      ) {
+        throw new CliError(
+          `Cannot import "${srcPlan.srcPath}" into "${destPlan.destPath}": source is the destination, an ancestor, or a descendant of it.`,
+        );
+      }
+    }
   }
 
   const summary: ImportSummary = { imported: 0, overwritten: 0 };

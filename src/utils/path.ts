@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import { join, relative, resolve, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 /**
  * Expands a leading `~` or `~/` to the user's home directory and resolves the path.
@@ -25,7 +25,7 @@ export function collapseHome(inputPath: string, home: string = homedir()): strin
     return "~";
   }
   const rel = relative(resolvedHome, resolvedInput);
-  if (rel.length > 0 && rel !== ".." && !rel.startsWith(`..${sep}`)) {
+  if (rel.length > 0 && !isAbsolute(rel) && rel !== ".." && !rel.startsWith(`..${sep}`)) {
     return `~/${rel.split(sep).join("/")}`;
   }
   return resolvedInput;
