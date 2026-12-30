@@ -7,10 +7,18 @@ bun = "1.4.4"
 
 [tasks.biome_check_staged]
 tags = ["pre-commit"]
+description = "Run Biome check on staged files"
+run = "bunx biome check --staged --no-errors-on-unmatched"
+
+[tasks."biome_check_staged:fix"]
 description = "Run Biome check with safe auto-fixes on staged files"
 run = "bunx biome check --write --staged --no-errors-on-unmatched"
 
 [tasks.biome_check]
+description = "Run Biome check across the entire project"
+run = "biome check --no-errors-on-unmatched"
+
+[tasks."biome_check:fix"]
 description = "Run Biome check with safe auto-fixes across the entire project"
 run = "biome check --write --no-errors-on-unmatched"
 
@@ -56,19 +64,9 @@ depends = ["typecheck", "biome_check"]
 
 
 # ##############################################################################
-# Pre-commit and Pre-push Hooks
+# Pre-commit Hook
 # ##############################################################################
 
 [tasks.pre_commit]
 description = "Fast checks before committing"
 depends = ["biome_check_staged", "typecheck_staged"]
-
-[tasks.pre_push]
-description = "Full quality and test checks before pushing"
-depends = ["code_quality_check"]
-run = [
-  {task = "static_analysis"},
-  {task = "review"},
-  {task = "test"}, 
-  "echo Pre-push checks completed"
-]
