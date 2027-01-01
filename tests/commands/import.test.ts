@@ -94,6 +94,35 @@ describe("import command", () => {
     expect(updated.modules.editor.links).toBeUndefined();
   });
 
+  it("supports compound and negated --platform selectors with canonicalization", () => {
+    const fileA = join(sourceDir, "starship.toml");
+    const fileB = join(sourceDir, "brew.sh");
+    writeFileSync(fileA, "add_newline = false\n");
+    writeFileSync(fileB, "#!/bin/sh\n");
+
+    runImport("prompt", [fileA], {
+      force: false,
+      platform: "linux|darwin",
+      dryRun: false,
+      dotfilesDir,
+    });
+    runImport("prompt", [fileB], {
+      force: false,
+      platform: "!windows",
+      dryRun: false,
+      dotfilesDir,
+    });
+
+    const updated = JSON.parse(readFileSync(join(dotfilesDir, "dot.json"), "utf8"));
+    expect(updated.modules.prompt["darwin|linux"].links).toEqual({
+      "prompt/starship.toml": collapseHome(fileA),
+    });
+    expect(updated.modules.prompt["linux|darwin"]).toBeUndefined();
+    expect(updated.modules.prompt["!windows"].links).toEqual({
+      "prompt/brew.sh": collapseHome(fileB),
+    });
+  });
+
   it("respects --dry-run without modifying filesystem or dot.json", () => {
     const fileSrc = join(sourceDir, ".gitconfig");
     writeFileSync(fileSrc, "[user]\n");

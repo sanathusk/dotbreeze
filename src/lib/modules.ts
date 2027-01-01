@@ -2,9 +2,87 @@ import { checkbox } from "@inquirer/prompts";
 import type { DotbreezeConfig, DotfileEntryConfig } from "../config/loader.ts";
 import { CliError } from "../utils/errors.ts";
 
+export const PLATFORM_KEYS = ["darwin", "linux", "windows"] as const;
 export const VALID_PLATFORMS = ["darwin", "linux", "windows", "all"] as const;
-export type PlatformKey = "darwin" | "linux" | "windows";
-export type PlatformScope = (typeof VALID_PLATFORMS)[number];
+export type PlatformKey = (typeof PLATFORM_KEYS)[number];
+export type PlatformScope = string;
+
+const CAPABILITY_KEYS = new Set(["links", "installs", "depends"]);
+
+export interface ParsedPlatformSelector {
+  raw: string;
+  canonical: string;
+  targets: PlatformKey[];
+  isNegation: boolean;
+  specificity: 1 | 2 | 3;
+}
+
+/**
+ * Parses and validates a platform selector:
+ * - `all`
+ * - exact OS key: `darwin`, `linux`, `windows`
+ * - `|`-delimited distinct OS keys with no whitespace: e.g. `darwin|linux`
+ * - single-OS negation: `!darwin`, `!linux`, `!windows`
+ *
+ * Returns `null` if the selector is invalid.
+ */
+export function parsePlatformSelector(selector: string): ParsedPlatformSelector | null {
+  if (selector.length === 0) return null;
+
+  if (selector === "all") {
+    return {
+      raw: selector,
+      canonical: "all",
+      targets: [...PLATFORM_KEYS],
+      isNegation: false,
+      specificity: 3,
+    };
+  }
+
+  if (selector.startsWith("!")) {
+    const target = selector.slice(1);
+    if (!(PLATFORM_KEYS as readonly string[]).includes(target)) {
+      return null;
+    }
+    const excluded = target as PlatformKey;
+    return {
+      raw: selector,
+      canonical: selector,
+      targets: PLATFORM_KEYS.filter((k) => k !== excluded),
+      isNegation: true,
+      specificity: 2,
+    };
+  }
+
+  const parts = selector.split("|");
+  const seen = new Set<PlatformKey>();
+  for (const part of parts) {
+    if (!(PLATFORM_KEYS as readonly string[]).includes(part)) {
+      return null;
+    }
+    const key = part as PlatformKey;
+    if (seen.has(key)) {
+      return null;
+    }
+    seen.add(key);
+  }
+
+  const sorted = PLATFORM_KEYS.filter((k) => seen.has(k));
+  return {
+    raw: selector,
+    canonical: sorted.join("|"),
+    targets: sorted,
+    isNegation: false,
+    specificity: sorted.length as 1 | 2 | 3,
+  };
+}
+
+/**
+ * Returns `true` if `selector` is a valid platform selector.
+ */
+export function isValidPlatformSelector(selector: string): boolean {
+  return parsePlatformSelector(selector) !== null;
+}
 
 /**
  * Validates that a module name is a single path segment without `/` or `\`.
@@ -24,16 +102,18 @@ export function validateModuleName(moduleName: string): void {
 }
 
 /**
- * Validates an optional platform scope (`darwin`, `linux`, `windows`, or `all`).
+ * Validates and canonicalizes an optional platform selector (`darwin`, `linux`,
+ * `windows`, `all`, `darwin|linux`, `!windows`, etc.).
  */
 export function validatePlatform(platform?: string): PlatformScope | undefined {
   if (platform === undefined) return undefined;
-  if (!(VALID_PLATFORMS as readonly string[]).includes(platform)) {
+  const parsed = parsePlatformSelector(platform);
+  if (!parsed) {
     throw new CliError(
-      `Invalid --platform value "${platform}". Expected one of: ${VALID_PLATFORMS.join(", ")}.`,
+      `Invalid --platform value "${platform}". Expected darwin, linux, windows, all, a |-delimited combination (e.g. darwin|linux), or !<os> (e.g. !windows).`,
     );
   }
-  return platform as PlatformScope;
+  return parsed.canonical;
 }
 
 export interface ResolvedModuleConfig {
@@ -57,37 +137,69 @@ function normalizeLinks(links?: Record<string, string | string[]>): Record<strin
   return result;
 }
 
+function compareSelectors(a: ParsedPlatformSelector, b: ParsedPlatformSelector): number {
+  if (a.specificity !== b.specificity) {
+    return b.specificity - a.specificity;
+  }
+  if (a.specificity === 3) {
+    if (a.canonical === "all") return -1;
+    if (b.canonical === "all") return 1;
+  }
+  if (a.specificity === 2 && a.isNegation !== b.isNegation) {
+    return a.isNegation ? -1 : 1;
+  }
+  return a.canonical.localeCompare(b.canonical);
+}
+
+interface CapabilityBlock {
+  links?: Record<string, string | string[]>;
+  depends?: string[];
+  installs?: string[];
+}
+
 /**
- * Merges top-level, `all`, and OS-specific (`darwin` | `linux` | `windows`)
- * `links`, `depends`, and `installs` for a module.
+ * Merges top-level and all matching platform selector blocks for a module
+ * in deterministic order:
+ * 1. Top-level (`links`, `depends`, `installs`)
+ * 2. Specificity 3: `all`, then `darwin|linux|windows`
+ * 3. Specificity 2: `!<os>` negation blocks, then sorted `|`-selectors
+ * 4. Specificity 1: exact OS key (`darwin`, `linux`, `windows`)
  */
 export function resolveModulePlatformConfig(
   entry: DotfileEntryConfig,
   platform: NodeJS.Platform = process.platform,
 ): ResolvedModuleConfig {
   const osKey = getCurrentPlatformKey(platform);
-  const allBlock = entry.all;
-  const osBlock = entry[osKey];
+  const matchingBlocks: Array<{ parsed: ParsedPlatformSelector; block: CapabilityBlock }> = [];
 
-  const links: Record<string, string[]> = {
-    ...normalizeLinks(entry.links),
-    ...normalizeLinks(allBlock?.links),
-    ...normalizeLinks(osBlock?.links),
+  for (const [key, value] of Object.entries(entry)) {
+    if (CAPABILITY_KEYS.has(key) || !value || typeof value !== "object") {
+      continue;
+    }
+    const parsed = parsePlatformSelector(key);
+    if (!parsed?.targets.includes(osKey)) {
+      continue;
+    }
+    matchingBlocks.push({ parsed, block: value as CapabilityBlock });
+  }
+
+  matchingBlocks.sort((a, b) => compareSelectors(a.parsed, b.parsed));
+
+  const links: Record<string, string[]> = normalizeLinks(entry.links);
+  const dependsList: string[] = [...(entry.depends ?? [])];
+  const installsList: string[] = [...(entry.installs ?? [])];
+
+  for (const { block } of matchingBlocks) {
+    Object.assign(links, normalizeLinks(block.links));
+    if (block.depends) dependsList.push(...block.depends);
+    if (block.installs) installsList.push(...block.installs);
+  }
+
+  return {
+    links,
+    depends: Array.from(new Set(dependsList)),
+    installs: Array.from(new Set(installsList)),
   };
-
-  const depends = Array.from(
-    new Set([...(entry.depends ?? []), ...(allBlock?.depends ?? []), ...(osBlock?.depends ?? [])]),
-  );
-
-  const installs = Array.from(
-    new Set([
-      ...(entry.installs ?? []),
-      ...(allBlock?.installs ?? []),
-      ...(osBlock?.installs ?? []),
-    ]),
-  );
-
-  return { links, depends, installs };
 }
 
 export interface ResolveTargetModulesOptions {

@@ -3,6 +3,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import type { Command } from "commander";
 import {
   type DotbreezeConfig,
+  type DotfileCapabilitiesConfig,
   type DotfileEntryConfig,
   loadConfig,
   saveConfig,
@@ -43,7 +44,7 @@ function getTargetLinks(
   if (!platform) {
     return entry.links ?? {};
   }
-  return entry[platform]?.links ?? {};
+  return (entry[platform] as DotfileCapabilitiesConfig | undefined)?.links ?? {};
 }
 
 function setTargetLink(
@@ -62,7 +63,8 @@ function setTargetLink(
       [relKey]: configDest,
     };
   } else {
-    const block = { ...(entry[platform] ?? {}) };
+    const existingBlock = entry[platform] as DotfileCapabilitiesConfig | undefined;
+    const block: DotfileCapabilitiesConfig = { ...(existingBlock ?? {}) };
     block.links = {
       ...(block.links ?? {}),
       [relKey]: configDest,
@@ -281,7 +283,7 @@ export function registerImportCommand(program: Command): void {
     .option("-f, --force", "Overwrite existing files in the repo and entries in dot.json", false)
     .option(
       "--platform <platform>",
-      "Add links under a specific platform block (darwin, linux, windows, or all)",
+      "Add links under a platform selector block (darwin, linux, windows, all, darwin|linux, !windows)",
     )
     .action(
       (

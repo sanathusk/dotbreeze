@@ -10,6 +10,7 @@ export {
   DEFAULT_DOT_SCHEMA_URL,
   type DefaultConfig,
   type DotbreezeConfig,
+  type DotfileCapabilitiesConfig,
   type DotfileEntryConfig,
   defaultConfigSchema,
   dotbreezeConfigSchema,
