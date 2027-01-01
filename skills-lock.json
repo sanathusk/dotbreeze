@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "open-code-review-delegate": {
+      "commit": "45f33d918bc784f00020187563d830871895f5c1",
+      "computedHash": "3b33d818e62d8bcb7910fce51ade01f8858c37375df45a0614fd4bc64d4892e4",
+      "skillPath": "skills/open-code-review-delegate/SKILL.md",
+      "source": "alibaba/open-code-review",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

@@ -10,12 +10,12 @@ sources:
 
 - id: pkg-scripts
   resource: /package.json
-  title: "Package scripts defining lint:fix"
+  title: "Package scripts defining check:fix-safe"
 
 ---
 
 # Post-Edit Rules
 
-Whenever any file in the repository is modified, run `bun lint:fix` (at least on the modified file(s)) and fix all reported issues before claiming the task is complete.[^pkg-scripts]
+Whenever any file in the repository is modified, run `bun check:fix-safe` (at least on the modified file(s)) and fix all reported issues before claiming the task is complete.[^pkg-scripts]
 
-[^pkg-scripts]: `lint:fix` is defined in `package.json`.
+[^pkg-scripts]: `check:fix-safe` is defined in `package.json`.

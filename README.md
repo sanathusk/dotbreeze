@@ -25,3 +25,9 @@ A dot files manager that makes dot file manager a breeze. `dotbreeze` is a Bun +
 ## System Verification
 
 - Run: `bun test`
+
+## Installation (Homebrew)
+
+```bash
+brew install sanathusk/tap/dotbreeze
+```

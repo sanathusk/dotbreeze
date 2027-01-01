@@ -1,0 +1,34 @@
+name: PR Code Quality
+
+on:
+  pull_request:
+    branches:
+      - main
+      - develop
+
+permissions:
+  contents: read
+
+jobs:
+  code_quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run Biome check
+        run: bunx biome check --no-errors-on-unmatched
+
+      - name: Run TypeScript type checks
+        run: bun run typescript_typecheck
+
+      - name: Run static analysis (placeholder)
+        run: 'echo "TODO: static analysis placeholder — tool to be decided"'
+
+      - name: Run unit tests
+        run: bun test

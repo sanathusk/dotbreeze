@@ -1,2 +1,13 @@
-bun run schema:generate
+#!/usr/bin/env sh
+set -e
+
+if command -v mise >/dev/null 2>&1; then
+  mise run pre_commit
+  exit 0
+fi
+
 bunx biome check --staged --no-errors-on-unmatched
+files=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.(ts|tsx)$' || true)
+if [ -n "$files" ]; then
+  echo "$files" | xargs bun run typescript_typecheck
+fi
